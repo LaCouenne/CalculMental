@@ -81,6 +81,8 @@ main{max-width:720px;margin:0 auto;padding:16px 16px 48px}
   .fb h3{font-size:22px;margin-bottom:8px}
   .steps{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
   .steps li{background:var(--bg);border-radius:10px;padding:8px 12px;font-weight:700;overflow-wrap:anywhere}
+  .steps .eq{display:block}.steps .cm{display:block;font-weight:600;font-size:15px;color:var(--soft);margin-top:2px}
+  .best{border-top:2px solid var(--line);margin-top:12px;padding-top:12px}.best .lbl{margin:0 0 4px;font-weight:800;color:var(--leaf);font-size:15px}
   .steps li.ok::before{content:"✓ ";color:var(--leaf)}.steps li.ko::before{content:"✗ ";color:var(--bad)}
   .why{color:var(--soft);margin:8px 0 0}
   .levelup{background:var(--sun);color:#1b2a1d;border-radius:16px;padding:12px 16px;font-weight:800;margin-top:12px;font-size:19px}
@@ -109,7 +111,7 @@ main{max-width:720px;margin:0 auto;padding:16px 16px 48px}
     </div>
     <div class="actions">
       <button type="submit" id="okBtn">Valider</button>
-      <button type="button" class="ghost hide" id="helpBtn">Voir l'aide</button>
+      
     </div>
   </form>
   <div id="fb"></div>
@@ -193,49 +195,58 @@ function partyScene(){
   ${capy('happy',-40,60,.72,true)}${capy('happy',40,40,.82,true)}${capy('happy',130,58,.74,true)}${capy('happy',215,44,.8,true)}${conf}</svg>`;
 }
 
-/* ---------- Techniques ---------- */
+/* ---------- Techniques (chaque étape : [calcul, explication]) ---------- */
 function parts(n){const s=String(n),o=[];for(let i=0;i<s.length;i++){const d=+s[i];if(d)o.push(d*10**(s.length-1-i))}return o.length?o:[0]}
+const zeros=k=>`${k} zéro${k>1?'s':''}`;
+const rang=p=>p<10?'unités':p<100?'dizaines':p<1000?'centaines':p<1e4?'milliers':p<1e5?'dizaines de milliers':'centaines de milliers';
 function exMul(a,b){
   const big=Math.max(a,b),s=Math.min(a,b),P=big*s;
-  if(s===5)return{tech:'Multiplier par 5, c\'est multiplier par 10 puis prendre la moitié',steps:[`${f(big)} × 10 = ${f(big*10)}`,`${f(big*10)} ÷ 2 = ${f(P)}`],why:'5 est la moitié de 10 : on passe par 10, qui est facile, puis on divise par 2.'};
-  if(s===25)return{tech:'Multiplier par 25, c\'est multiplier par 100 puis diviser par 4',steps:[`${f(big)} × 100 = ${f(big*100)}`,`${f(big*100)} ÷ 4 = ${f(P)}`],why:'25 est le quart de 100 : on multiplie par 100, puis on prend la moitié de la moitié.'};
-  if(s===11)return{tech:'Multiplier par 11, c\'est multiplier par 10 et ajouter le nombre',steps:[`${f(big)} × 11 = ${f(big)} × 10 + ${f(big)}`,`${f(big*10)} + ${f(big)} = ${f(P)}`],why:'11 = 10 + 1 : on calcule × 10, puis on ajoute une fois le nombre.'};
+  if(s===5)return{tech:'Multiplier par 10, puis prendre la moitié',steps:[[`${f(big)} × 10 = ${f(big*10)}`,'Multiplier par 10 est facile : on ajoute un zéro.'],[`${f(big*10)} ÷ 2 = ${f(P)}`,'5 est la moitié de 10, donc le résultat est la moitié.']],why:'Multiplier par 5 de tête est difficile, mais ×10 puis la moitié se fait sans retenue à garder en mémoire.'};
+  if(s===25){const h=big*50;return{tech:'Multiplier par 100, puis diviser par 4',steps:[[`${f(big)} × 100 = ${f(big*100)}`,'On ajoute deux zéros.'],[`${f(big*100)} ÷ 2 = ${f(h)}`,'On prend la moitié…'],[`${f(h)} ÷ 2 = ${f(P)}`,'… puis encore la moitié : diviser par 4, c\'est prendre deux fois la moitié.']],why:'25 est le quart de 100. Passer par 100 évite de multiplier par 25 directement.'}}
+  if(s===11)return{tech:'Multiplier par 10, puis ajouter le nombre',steps:[[`${f(big)} × 11 = ${f(big)} × 10 + ${f(big)}`,'11, c\'est 10 + 1.'],[`${f(big)} × 10 = ${f(big*10)}`,'On ajoute un zéro.'],[`${f(big*10)} + ${f(big)} = ${f(P)}`,'On ajoute une fois le nombre.']],why:'Avec 11, il ne reste qu\'une addition à faire.'};
+  if(s===15){const X=big*10,H=big*5;return{tech:'Multiplier par 10, puis ajouter la moitié',steps:[[`${f(big)} × 15 = ${f(big)} × 10 + ${f(big)} × 5`,'15, c\'est 10 + 5.'],[`${f(big)} × 10 = ${f(X)}`,'On ajoute un zéro.'],[`${f(X)} ÷ 2 = ${f(H)}`,`× 5, c'est la moitié de × 10 : pas besoin de recalculer.`],[`${f(X)} + ${f(H)} = ${f(P)}`,'On additionne les deux résultats.']],why:'Le deuxième morceau se déduit du premier par une simple moitié : c\'est plus rapide qu\'une vraie multiplication par 5.'}}
   if(s>=10){const base=s<100?10:100,Rn=Math.round(s/base)*base,d=s-Rn;
-    if(d&&Math.abs(d)<=2&&Rn>0){const ad=Math.abs(d);return{tech:'Arrondir puis compenser',steps:[`${f(s)} = ${f(Rn)} ${d>0?'+':'−'} ${ad}`,`${f(big)} × ${f(Rn)} = ${f(big*Rn)}`,`${f(big)} × ${ad} = ${f(big*ad)}`,`${f(big*Rn)} ${d>0?'+':'−'} ${f(big*ad)} = ${f(P)}`],why:`${f(s)} est tout près de ${f(Rn)} : on multiplie par le nombre rond, puis on corrige ${d>0?'en ajoutant':'en retirant'} ce qu'il manque ou ce qu'on a en trop.`}}}
-  let dec=s,keep=big; if(s<10&&big>=10){dec=big;keep=s}
-  const ps=parts(dec);
-  if(ps.length===1){const z=String(dec).length-1,dg=dec/10**z;return{tech:'Multiplier par le chiffre, puis ajouter les zéros',steps:[`${f(keep)} × ${dg} = ${f(keep*dg)}`,`${f(keep*dg)} × ${f(10**z)} = ${f(P)}`],why:'Un nombre rond, c\'est un chiffre suivi de zéros : on multiplie par le chiffre, puis on ajoute les zéros.'}}
-  const sw=dec===big;const st=[sw?`${f(dec)} × ${f(keep)} = (${ps.map(f).join(' + ')}) × ${f(keep)}`:`${f(keep)} × ${f(dec)} = ${f(keep)} × (${ps.map(f).join(' + ')})`,...ps.map(p=>sw?`${f(p)} × ${f(keep)} = ${f(keep*p)}`:`${f(keep)} × ${f(p)} = ${f(keep*p)}`),`${ps.map(p=>f(keep*p)).join(' + ')} = ${f(P)}`];
-  let why=`On découpe ${f(dec)} selon la valeur de ses chiffres, on multiplie chaque morceau, puis on additionne. C'est la même idée que le calcul posé, mais en commençant par les grands nombres.`;
-  if(ps.length===2&&ps[1]*2===ps[0])why+=` Astuce : ${f(keep)} × ${f(ps[1])} est la moitié de ${f(keep)} × ${f(ps[0])}.`;
-  return{tech:'Décomposer un nombre et multiplier chaque morceau',steps:st,why};
+    if(d&&Math.abs(d)<=2&&Rn>0){const ad=Math.abs(d),plus=d>0;return{tech:'Arrondir à un nombre rond, puis compenser',steps:[[`${f(s)} = ${f(Rn)} ${plus?'+':'−'} ${ad}`,`${f(s)} est tout près du nombre rond ${f(Rn)}.`],[`${f(big)} × ${f(Rn)} = ${f(big*Rn)}`,`On multiplie par ${f(Rn)} : ${f(big)} × ${Rn/base}, puis on ajoute ${zeros(String(base).length-1)}.`],[`${f(big)} × ${ad} = ${f(big*ad)}`,plus?`Il manque encore ${ad} fois ${f(big)}.`:`On a compté ${ad} fois ${f(big)} en trop.`],[`${f(big*Rn)} ${plus?'+':'−'} ${f(big*ad)} = ${f(P)}`,plus?'On ajoute ce qui manquait.':'On retire ce qu\'on a compté en trop.']],why:`Multiplier par un nombre rond est très facile. Comme ${f(s)} n'est qu'à ${ad} de ${f(Rn)}, la correction est petite.`}}}
+  let dec=s,keep=big;if(s<10&&big>=10){dec=big;keep=s}
+  const sw=dec===big,ps=parts(dec),m=(x,y)=>sw?`${f(x)} × ${f(y)}`:`${f(y)} × ${f(x)}`;
+  if(ps.length===1){const z=String(dec).length-1,dg=dec/10**z;return{tech:'Multiplier par le chiffre, puis ajouter les zéros',steps:[[`${f(keep)} × ${dg} = ${f(keep*dg)}`,`On oublie d'abord les zéros de ${f(dec)}.`],[`${f(keep*dg)} × ${f(10**z)} = ${f(P)}`,`On remet les ${zeros(z)} à la fin.`]],why:'Un nombre rond, c\'est un chiffre suivi de zéros : il n\'y a qu\'un petit produit à faire.'}}
+  const st=[[`${m(dec,keep)} = ${sw?`(${ps.map(f).join(' + ')}) × ${f(keep)}`:`${f(keep)} × (${ps.map(f).join(' + ')})`}`,`On découpe ${f(dec)} selon la valeur de ses chiffres.`]];
+  for(const p of ps){const z=String(p).length-1,dg=p/10**z;
+    st.push([`${m(p,keep)} = ${f(keep*p)}`,z?`${f(keep)} × ${dg} = ${f(keep*dg)}, puis on ajoute ${zeros(z)}.`:`Produit des ${rang(p)}, avec la table de ${dg}.`])}
+  st.push([`${ps.map(p=>f(keep*p)).join(' + ')} = ${f(P)}`,'On additionne les résultats, en commençant par le plus grand.']);
+  let why=`On commence par les plus grands morceaux, ce qui permet de garder en tête un résultat qui grandit petit à petit.`;
+  if(ps.length===2&&ps[1]*2===ps[0])why+=` Astuce : ${m(ps[1],keep)} est la moitié de ${m(ps[0],keep)}.`;
+  return{tech:'Découper un nombre et multiplier chaque morceau',steps:st,why};
 }
 function exAdd(a,b,sub){
-  const op=sub?'−':'+',A=sub?R(a-b):R(a+b);
+  const op=sub?'−':'+',A=sub?R(a-b):R(a+b),vb=sub?'retire':'ajoute';
   if(!Number.isInteger(b)){const bi=Math.trunc(b),bf=R(b-bi);
-    if(!bi)return{tech:'Calculer les dixièmes et centièmes ensemble',steps:[`${f(a)} ${op} ${f(b)} = ${f(A)}`],why:'On aligne mentalement les chiffres après la virgule.'};
-    const m=sub?R(a-bi):R(a+bi);
-    return{tech:`${sub?'Retirer':'Ajouter'} la partie entière, puis la partie décimale`,steps:[`${f(b)} = ${f(bi)} + ${f(bf)}`,`${f(a)} ${op} ${f(bi)} = ${f(m)}`,`${f(m)} ${op} ${f(bf)} = ${f(A)}`],why:'On traite d\'abord les nombres entiers, plus faciles, puis ce qui est après la virgule.'}}
+    if(!bi)return{tech:'Calculer les chiffres après la virgule',steps:[[`${f(a)} ${op} ${f(b)} = ${f(A)}`,'On aligne mentalement les dixièmes et les centièmes.']],why:'Il n\'y a que des chiffres après la virgule à traiter.'};
+    const mm=sub?R(a-bi):R(a+bi);
+    return{tech:`Partie entière d'abord, puis partie décimale`,steps:[[`${f(b)} = ${f(bi)} + ${f(bf)}`,'On sépare la partie entière et ce qui est après la virgule.'],[`${f(a)} ${op} ${f(bi)} = ${f(mm)}`,`On ${vb} d'abord le nombre entier.`],[`${f(mm)} ${op} ${f(bf)} = ${f(A)}`,`Puis on ${vb} la partie décimale, dixièmes avec dixièmes, centièmes avec centièmes.`]],why:'Mélanger entiers et décimales en même temps provoque des erreurs. Les traiter l\'un après l\'autre est plus sûr.'}}
   const u=b%10;
-  if(b>=10&&(u===9||u===8)){const Rn=b+10-u,k=10-u,m=sub?a-Rn:a+Rn;
-    return{tech:'Arrondir puis compenser',steps:[`${f(b)} = ${f(Rn)} − ${k}`,`${f(a)} ${op} ${f(Rn)} = ${f(m)}`,`${f(m)} ${sub?'+':'−'} ${k} = ${f(A)}`],why:`${f(b)} est proche de ${f(Rn)} : on ${sub?'retire':'ajoute'} le nombre rond, puis on corrige de ${k}.`}}
+  if(b>=10&&(u===9||u===8)){const Rn=b+10-u,k=10-u,mm=sub?a-Rn:a+Rn;
+    return{tech:'Arrondir à un nombre rond, puis compenser',steps:[[`${f(b)} = ${f(Rn)} − ${k}`,`${f(b)} est tout près de ${f(Rn)}.`],[`${f(a)} ${op} ${f(Rn)} = ${f(mm)}`,`On ${vb} le nombre rond : c'est facile.`],[`${f(mm)} ${sub?'+':'−'} ${k} = ${f(A)}`,sub?`On a retiré ${k} de trop : on les rajoute.`:`On a ajouté ${k} de trop : on les retire.`]],why:`Avec un nombre qui finit par ${u}, passer par le nombre rond évite une retenue difficile.`}}
   const ps=parts(b);
-  if(ps.length===1)return{tech:`${sub?'Retirer':'Ajouter'} un nombre rond`,steps:[`${f(a)} ${op} ${f(b)} = ${f(A)}`],why:'Seul un chiffre change : celui du rang concerné.'};
-  const st=[`${f(b)} = ${ps.map(f).join(' + ')}`];let m=a;
-  for(const p of ps){const n=sub?m-p:m+p;st.push(`${f(m)} ${op} ${f(p)} = ${f(n)}`);m=n}
-  return{tech:`${sub?'Retirer':'Ajouter'} morceau par morceau`,steps:st,why:`On découpe ${f(b)} selon la valeur de ses chiffres, et on les ${sub?'retire':'ajoute'} une par une, des plus grands aux plus petits.`};
+  if(ps.length===1)return{tech:`${sub?'Retirer':'Ajouter'} un nombre rond`,steps:[[`${f(a)} ${op} ${f(b)} = ${f(A)}`,`Seul le chiffre des ${rang(b)} change.`]],why:'Un nombre rond ne touche qu\'un rang.'};
+  const st=[[`${f(b)} = ${ps.map(f).join(' + ')}`,`On découpe ${f(b)} selon la valeur de ses chiffres.`]];let mm=a;
+  for(const p of ps){const n=sub?mm-p:mm+p;st.push([`${f(mm)} ${op} ${f(p)} = ${f(n)}`,`On ${vb} les ${rang(p)}.`]);mm=n}
+  return{tech:`${sub?'Retirer':'Ajouter'} morceau par morceau`,steps:st,why:`En commençant par les plus grands morceaux, on garde en tête un seul nombre qui change à chaque étape.`};
 }
 function exDiv(a,d,q){
-  if(d===5)return{tech:'Diviser par 5, c\'est multiplier par 2 puis diviser par 10',steps:[`${f(a)} × 2 = ${f(a*2)}`,`${f(a*2)} ÷ 10 = ${f(q)}`],why:'Diviser par 5 revient à diviser par 10 puis doubler : l\'ordre importe peu.'};
-  if(d===25)return{tech:'Diviser par 25, c\'est multiplier par 4 puis diviser par 100',steps:[`${f(a)} × 4 = ${f(a*4)}`,`${f(a*4)} ÷ 100 = ${f(q)}`],why:'Il y a 4 fois 25 dans 100.'};
+  if(d===5)return{tech:'Multiplier par 2, puis diviser par 10',steps:[[`${f(a)} × 2 = ${f(a*2)}`,'Diviser par 5, c\'est diviser par 10 puis doubler. On double d\'abord.'],[`${f(a*2)} ÷ 10 = ${f(q)}`,'On enlève le zéro.']],why:'Doubler et enlever un zéro est plus simple que chercher dans la table de 5.'};
+  if(d===25)return{tech:'Multiplier par 4, puis diviser par 100',steps:[[`${f(a)} × 4 = ${f(a*4)}`,'Il y a 4 fois 25 dans 100. On multiplie donc par 4…'],[`${f(a*4)} ÷ 100 = ${f(q)}`,'… puis on enlève deux zéros.']],why:'25 est le quart de 100 : on évite une vraie division.'};
   const ps=parts(q);
-  if(ps.length===1)return{tech:'Retrouver la table',steps:[`${f(d)} × ${f(q)} = ${f(a)}`,`donc ${f(a)} ÷ ${f(d)} = ${f(q)}`],why:'Diviser, c\'est chercher le nombre qui, multiplié par le diviseur, redonne le nombre de départ.'};
-  return{tech:'Découper le nombre en multiples du diviseur',steps:[`${f(a)} = ${ps.map(p=>f(d*p)).join(' + ')}`,...ps.map(p=>`${f(d*p)} ÷ ${f(d)} = ${f(p)}`),`${ps.map(f).join(' + ')} = ${f(q)}`],why:`On cherche de gros morceaux faciles à diviser par ${f(d)} (comme ${f(d)} × ${f(ps[0])} = ${f(d*ps[0])}), puis on additionne les quotients.`};
+  if(ps.length===1)return{tech:'Retrouver la table',steps:[[`${f(d)} × ${f(q)} = ${f(a)}`,`On cherche le nombre qui, multiplié par ${f(d)}, donne ${f(a)}.`],[`donc ${f(a)} ÷ ${f(d)} = ${f(q)}`,'Diviser, c\'est l\'inverse de multiplier.']],why:'Ce résultat se lit directement dans la table de multiplication.'};
+  const st=[[`${f(a)} = ${ps.map(p=>f(d*p)).join(' + ')}`,`On découpe ${f(a)} en morceaux faciles à diviser par ${f(d)}.`]];
+  for(const p of ps)st.push([`${f(d*p)} ÷ ${f(d)} = ${f(p)}`,`Car ${f(d)} × ${f(p)} = ${f(d*p)}.`]);
+  st.push([`${ps.map(f).join(' + ')} = ${f(q)}`,'On additionne les morceaux du résultat.']);
+  return{tech:'Découper le nombre en multiples du diviseur',steps:st,why:`On commence par le plus gros multiple de ${f(d)} (${f(d)} × ${f(ps[0])} = ${f(d*ps[0])}), puis on traite le reste.`};
 }
 function exDec(A,p,B,q){
   const a=R(A/10**p),b=R(B/10**q),ans=R(A*B/10**(p+q)),inner=exMul(A,B),n=p+q;
-  const ra=Math.round(a)||1,rb=Math.round(b)||1;
-  return{tech:'Calculer sans virgule, puis la replacer',steps:[`Sans virgules${NB}: ${f(A)} × ${f(B)}`,...inner.steps,`${n} chiffre${n>1?'s':''} après la virgule en tout${NB}: ${f(ans)}`,`Vérification${NB}: ${f(a)} ≈ ${f(ra)} et ${f(b)} ≈ ${f(rb)}, donc environ ${f(ra*rb)}`],why:`On multiplie comme des nombres entiers (technique${NB}: ${inner.tech.toLowerCase()}), puis on compte les chiffres après la virgule dans les deux nombres. L'ordre de grandeur permet de vérifier qu'on n'a pas déplacé la virgule.`};
+  const ra=Math.round(a)||1,rb=Math.round(b)||1,cz=k=>`${k} chiffre${k>1?'s':''}`;
+  return{tech:'Calculer sans virgule, puis replacer la virgule',steps:[[`Sans virgules${NB}: ${f(A)} × ${f(B)}`,'On oublie les virgules pour calculer avec des nombres entiers.'],...inner.steps,[`${cz(n)} après la virgule${NB}: ${f(ans)}`,`${f(a)} a ${cz(p)} après la virgule${q?`, ${f(b)} en a ${q}`:` et ${f(b)} n'en a pas`} : on en place ${n} dans le résultat.`],[`${f(a)} ≈ ${f(ra)} et ${f(b)} ≈ ${f(rb)}, donc environ ${f(ra*rb)}`,'L\'ordre de grandeur confirme qu\'on a placé la virgule au bon endroit.']],why:`Le calcul sans virgule utilise la technique « ${inner.tech.toLowerCase()} ». La virgule se replace ensuite en comptant les chiffres décimaux.`};
 }
 
 /* ---------- Générateurs par niveau ---------- */
@@ -254,7 +265,7 @@ const G={
     const [d,q]=t;return mk(d*q,'÷',d,q,exDiv(d*q,d,q))}
 };
 const opsFor=L=>L<5?['add','sub','mul','div']:['add','sub','mul','div','dec'];
-const timeFor=L=>90+(L-1)*7;
+const timeFor=L=>120+(L-1)*7;
 const TEST=[[1,'add'],[2,'sub'],[3,'mul'],[4,'div'],[5,'add'],[6,'dec'],[7,'mul'],[9,'div']];
 
 /* ---------- Petit évaluateur (pour relire les étapes) ---------- */
@@ -354,9 +365,9 @@ function hud(){
 }
 function ask(){
   q=queue[qi];attempts=0;helped=false;done=false;hud();
-  setCapy('calm',mode==='test'?'Fais de ton mieux, sans aide pour ce test.':'À toi de jouer !');
+  setCapy('calm',mode==='test'?'Fais de ton mieux ! Je te montrerai la meilleure méthode après.':'À toi de jouer !');
   $('calc').textContent=q.txt;$('stepsIn').value='';$('ansIn').value='';$('ansIn').placeholder='';
-  $('fb').innerHTML='';$('nextBtn').classList.add('hide');$('helpBtn').classList.add('hide');
+  $('fb').innerHTML='';$('nextBtn').classList.add('hide');
   $('ansForm').classList.remove('hide');$('okBtn').disabled=false;
   const T=timeFor(mode==='test'?Math.min(q.lvl||5,10):cur.level);tEnd=Date.now()+T*1000;clearInterval(tick);
   tick=setInterval(()=>{const left=Math.max(0,tEnd-Date.now());$('timebar').style.width=(left/(T*1000)*100)+'%';
@@ -364,12 +375,13 @@ function ask(){
     if(!left){clearInterval(tick);timeout()}},250);
   speak(q.txt);
 }
-function stepsHTML(arr){return `<ol class="steps">${arr.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`}
-function explainHTML(){return `<h3>La technique${NB}: ${esc(q.tech.toLowerCase())}</h3>${stepsHTML(q.steps)}<p class="why">${esc(q.why)}</p>`}
+function stepsHTML(arr){return `<ol class="steps">${arr.map(([e,c])=>`<li><span class="eq">${esc(e)}</span><span class="cm">${esc(c)}</span></li>`).join('')}</ol>`}
+function explainHTML(){return `<div class="best"><p class="lbl">La meilleure méthode</p><h3>${esc(q.tech)}</h3>${stepsHTML(q.steps)}<p class="why"><b>Pourquoi celle-ci${NB}?</b> ${esc(q.why)}</p></div>`}
+const sayMethod=()=>'La meilleure méthode : '+q.tech+'. '+q.steps.map(([e,c])=>e+'. '+c).join(' ');
 function userStepsHTML(){const c=checkLines($('stepsIn').value);if(!c.length)return'';
-  return `<h3 style="margin-top:14px">Tes étapes</h3><ol class="steps">${c.map(x=>`<li class="${x.ok===true?'ok':x.ok===false?'ko':''}">${esc(x.l)}</li>`).join('')}</ol>`}
+  return `<h3 style="margin-top:14px">Tes étapes</h3><ol class="steps">${c.map(x=>`<li class="${x.ok===true?'ok':x.ok===false?'ko':''}"><span class="eq">${esc(x.l)}</span></li>`).join('')}</ol>`}
 function finish(success,correct,user){
-  done=true;clearInterval(tick);$('ansForm').classList.add('hide');$('helpBtn').classList.add('hide');
+  done=true;clearInterval(tick);$('ansForm').classList.add('hide');
   results.push({txt:q.txt,ans:q.ans,user,success,correct,tech:q.tech,steps:q.steps,why:q.why});
   let lvlMsg='';
   if(mode==='session'){
@@ -380,34 +392,25 @@ function finish(success,correct,user){
   $('nextBtn').textContent=qi+1<queue.length?'Calcul suivant':'Voir le bilan';$('nextBtn').classList.remove('hide');
   return lvlMsg;
 }
+function panel(head,user,lv){
+  $('fb').innerHTML=`<div class="fb">${lv?`<div class="levelup">${esc(lv)}</div>`:''}${head}<p class="why">Ta réponse${NB}: ${user===null?'pas de réponse (temps écoulé)':f(user)} · la bonne réponse${NB}: <b>${f(q.ans)}</b></p>${explainHTML()}${userStepsHTML()}<div id="ai"></div></div>`;
+}
 $('ansForm').addEventListener('submit',e=>{e.preventDefault();if(done)return;
   const v=parseAns($('ansIn').value);if(!isFinite(v)){$('ansIn').focus();return}
-  attempts++;const correct=Math.abs(v-q.ans)<1e-6*Math.max(1,Math.abs(q.ans));
+  const correct=Math.abs(v-q.ans)<1e-6*Math.max(1,Math.abs(q.ans));
   if(correct){
-    const success=attempts===1&&!helped;
-    const msg=success?'Bravo, tu fais des progrès !':'Bravo, tu y es arrivé !';
-    setCapy('happy',msg);const lv=finish(success,true,v);
-    $('fb').innerHTML=`<div class="fb">${lv?`<div class="levelup">${esc(lv)}</div>`:''}<h3 style="color:var(--leaf)">${f(q.ans)}, c'est juste${NB}!</h3>${mode==='test'?'':explainHTML()}${userStepsHTML()}<div id="ai"></div></div>`;
-    speak(msg+(lv?' '+lv:''));analyse(v,true);
-  }else if(mode==='test'||attempts>=2){
-    const msg='C\'est pas grave, tente encore un coup, tu vas y arriver.';
-    setCapy('sad',msg);finish(false,false,v);
-    $('fb').innerHTML=`<div class="fb"><h3>La bonne réponse${NB}: ${f(q.ans)}</h3>${mode==='test'?'':explainHTML()}${userStepsHTML()}<div id="ai"></div></div>`;
-    speak(mode==='test'?'La bonne réponse était '+f(q.ans):msg+' La technique : '+q.steps.join('. '));if(mode!=='test')analyse(v,false);
+    const msg='Bravo, tu fais des progrès\u00a0!';setCapy('happy',msg);const lv=finish(true,true,v);
+    panel(`<h3 style="color:var(--leaf)">C'est juste${NB}!</h3>`,v,lv);
+    speak(msg+(lv?' '+lv:'')+' '+sayMethod());analyse(v,true);
   }else{
-    const msg='C\'est pas grave, tente encore un coup, tu vas y arriver.';
-    setCapy('sad',msg);if(mode==='session'){cur.streak=0;save(cur);hud()}
-    $('helpBtn').classList.remove('hide');$('fb').innerHTML=`<div class="fb"><h3>Pas tout à fait…</h3><p class="why">Corrige ta réponse, ou ouvre l'aide.</p>${userStepsHTML()}</div>`;
-    speak(msg);$('ansIn').select();
+    const msg='C\'est pas grave, tente encore un coup, tu vas y arriver.';setCapy('sad',msg);finish(false,false,v);
+    panel(`<h3 style="color:var(--bad)">Pas tout à fait…</h3>`,v,'');
+    speak(msg+' La bonne réponse est '+f(q.ans)+'. '+sayMethod());analyse(v,false);
   }
 });
-$('helpBtn').addEventListener('click',()=>{helped=true;$('helpBtn').classList.add('hide');
-  const h=`Piste${NB}: ${q.tech.toLowerCase()}. Commence par${NB}: ${q.steps[0]}`;
-  $('fb').innerHTML=`<div class="fb"><h3>Un coup de pouce</h3><p>${esc(h)}</p></div>`;setCapy('calm','Je te mets sur la piste !');speak(h)});
 function timeout(){if(done)return;
-  const msg='Le temps est écoulé. C\'est pas grave, regarde la technique.';setCapy('sad',msg);finish(false,false,null);
-  $('fb').innerHTML=`<div class="fb"><h3>La bonne réponse${NB}: ${f(q.ans)}</h3>${mode==='test'?'':`<p class="why">L'aide${NB}: commence par ${esc(q.steps[0])}</p>`+explainHTML()}</div>`;
-  speak(msg+(mode==='test'?'':' '+q.steps.join('. ')));
+  const msg='Le temps est écoulé. C\'est pas grave, regarde la méthode.';setCapy('sad',msg);finish(false,false,null);
+  panel(`<h3>Temps écoulé</h3>`,null,'');speak(msg+' '+sayMethod());
 }
 $('nextBtn').addEventListener('click',()=>{qi++;if(qi<queue.length)ask();else end()});
 $('replay').addEventListener('click',()=>{if(!cur)return;const was=cur.voice;cur.voice=true;speak(q.txt);cur.voice=was});
@@ -417,7 +420,7 @@ $('quit').addEventListener('click',()=>{clearInterval(tick);renderHome();show('h
 /* ---------- Relecture des étapes ---------- */
 function analyse(user,correct){
   const c=checkLines($('stepsIn').value).filter(x=>x.ok!==null);const box=$('ai');if(!c.length||!box)return;
-  const wrong=c.filter(x=>!x.ok).length,ref=q.steps.filter(x=>x.includes('=')).length;
+  const wrong=c.filter(x=>!x.ok).length,ref=q.steps.filter(x=>x[0].includes('=')).length;
   let msg;
   if(wrong)msg=`${wrong===1?'Une de tes étapes contient':wrong+' de tes étapes contiennent'} une erreur (marquée ✗). Compare-la avec la technique ci-dessus.`;
   else if(correct&&c.length<ref)msg=`Toutes tes étapes sont justes, et tu as fait plus court que ma technique (${c.length} étape${c.length>1?'s':''} au lieu de ${ref}).`;
