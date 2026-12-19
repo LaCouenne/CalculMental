@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calcul mental avec le capybara</title>
+<meta name="description" content="Application d'entraînement au calcul mental en dix niveaux, pour enfants comme pour adultes. On choisit son profil, on fait un test de départ puis des séances de cinq calculs chronométrés, avec aide, explication de la technique et un capybara qui félicite ou encourage. Lecture à voix haute et réponse à la voix possibles.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f8ec,#101a14);--card:light-dark(#ffffff,#18261d);--ink:light-dark(#1b2a1d,#eaf3e4);--soft:light-dark(#5b6b5c,#a9b9a8);--leaf:light-dark(#3f8f46,#6cc072);--sun:#ffb703;--capy:#a8743f;--water:light-dark(#9fd3e8,#2a5a6e);--sky:light-dark(#d9f0f7,#16303a);--bad:light-dark(#c2410c,#fb923c);--line:light-dark(#dde8d4,#2b3d30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;font-weight:600;line-height:1.08;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:48px;border-radius:14px;border:0;padding:0 20px;font-weight:800;cursor:pointer;background:var(--leaf);color:#fff}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+button:disabled{opacity:.5}
+.hide{display:none!important}
+main{max-width:720px;margin:0 auto;padding:16px 16px 48px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+.scene{border-radius:24px;overflow:hidden;background:var(--sky);position:relative}
+.scene svg{display:block;width:100%;height:auto}
+.bubble{position:absolute;left:12px;top:12px;max-width:62%;background:var(--card);border-radius:18px;padding:10px 14px;font-weight:800;font-size:17px;box-shadow:0 4px 14px #0002}
+.bubble:empty{display:none}
+.top{display:flex;align-items:center;gap:10px;justify-content:space-between;margin:4px 0 12px;flex-wrap:wrap}
+.chip{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:4px 12px;font-weight:800;font-size:15px}
+.iconbtn{width:48px;padding:0;display:inline-grid;place-items:center;background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.iconbtn[aria-pressed=true]{background:var(--sun);color:#1b2a1d;border-color:var(--sun)}
+.iconbtn svg{width:24px;height:24px}
+</style>
+
+<!-- Accueil -->
+<section id="home">
+  <div class="top"><h1 style="font-size:clamp(32px,8vw,46px)">Calcul mental</h1></div>
+  <div class="scene" id="homeScene"><div class="bubble" id="homeBubble">Coucou&nbsp;! Qui s'entraîne aujourd'hui&nbsp;?</div></div>
+  <style>
+  .profiles{display:grid;gap:12px;margin-top:16px}
+  .prof{background:var(--card);border-radius:20px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;border:2px solid var(--line)}
+  .prof h3{font-size:24px}
+  .prof small{color:var(--soft)}
+  .remind{grid-column:1/-1;background:color-mix(in srgb,var(--sun) 25%,transparent);border-radius:12px;padding:8px 12px;font-weight:700}
+  .bar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;grid-column:1/-1}
+  .bar i{display:block;height:100%;background:var(--leaf);border-radius:99px;transition:width .5s}
+  .add{display:flex;gap:10px;margin-top:4px}
+  .add input{flex:1;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--card);padding:0 14px;font-size:17px}
+  .note{color:var(--soft);font-size:14px;margin-top:18px}
+  </style>
+  <div class="profiles" id="profiles"></div>
+  <form class="add" id="addForm">
+    <input id="newName" placeholder="Prénom" maxlength="20" autocomplete="off" aria-label="Prénom du nouveau joueur">
+    <button type="submit">Ajouter</button>
+  </form>
+  <p class="note" id="storeNote"></p>
+</section>
+
+<!-- Exercice (test et séance) -->
+<section id="play" class="hide">
+  <style>
+  .dots{display:flex;gap:6px}.dots i{width:14px;height:14px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--leaf)}
+  .calc{font-family:Fredoka,sans-serif;font-weight:600;font-size:clamp(40px,11vw,64px);line-height:1.05;text-align:center;margin:14px 0 6px;word-break:keep-all;overflow-wrap:normal}
+  .timer{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0}
+  .timer i{display:block;height:100%;background:var(--sun);width:100%}
+  .timer.low i{background:var(--bad)}
+  .meta{display:flex;justify-content:space-between;color:var(--soft);font-weight:700;font-size:15px}
+  label{font-weight:800;display:block;margin:14px 0 6px}
+  textarea{width:100%;min-height:96px;border-radius:14px;border:2px solid var(--line);background:var(--card);padding:10px 14px;font-size:17px;resize:vertical}
+  .ansrow{display:flex;gap:10px}
+  .ansrow input{flex:1;min-height:56px;border-radius:14px;border:2px solid var(--line);background:var(--card);padding:0 16px;font-size:24px;font-weight:800}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .actions button{flex:1 1 140px}
+  .fb{background:var(--card);border-radius:20px;padding:16px;margin-top:16px;border:2px solid var(--line)}
+  .fb h3{font-size:22px;margin-bottom:8px}
+  .steps{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:6px}
+  .steps li{background:var(--bg);border-radius:10px;padding:8px 12px;font-weight:700;overflow-wrap:anywhere}
+  .steps li.ok::before{content:"✓ ";color:var(--leaf)}.steps li.ko::before{content:"✗ ";color:var(--bad)}
+  .why{color:var(--soft);margin:8px 0 0}
+  .levelup{background:var(--sun);color:#1b2a1d;border-radius:16px;padding:12px 16px;font-weight:800;margin-top:12px;font-size:19px}
+  </style>
+  <div class="top">
+    <button class="ghost" id="quit" style="padding:0 14px">← Profils</button>
+    <span class="chip" id="who"></span>
+    <span style="display:flex;gap:8px">
+      <button class="iconbtn" id="voiceBtn" aria-pressed="false" aria-label="Lecture à voix haute" title="Lecture à voix haute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/></svg></button>
+    </span>
+  </div>
+  <div class="meta"><span id="qnum"></span><span class="dots" id="dots" aria-label="Réussites d'affilée"></span></div>
+  <div class="bar" style="margin-top:8px"><i id="lvlbar"></i></div>
+  <div class="scene" style="margin-top:12px"><div id="playScene"></div><div class="bubble" id="bubble"></div></div>
+  <div class="calc" id="calc" aria-live="polite"></div>
+  <div class="timer" id="timer"><i id="timebar"></i></div>
+  <div class="meta"><span id="timeleft"></span><button class="ghost" id="replay" style="min-height:40px;padding:0 12px;font-size:15px">Réécouter</button></div>
+
+  <form id="ansForm" autocomplete="off">
+    <label for="stepsIn">Tes étapes (facultatif)</label>
+    <textarea id="stepsIn" placeholder="480 × 10 = 4800&#10;480 × 5 = 2400&#10;4800 + 2400 = 7200"></textarea>
+    <label for="ansIn">Ta réponse</label>
+    <div class="ansrow">
+      <input id="ansIn" inputmode="decimal" enterkeyhint="done" aria-label="Ta réponse">
+      <button type="button" class="iconbtn hide" id="micBtn" aria-label="Répondre à voix haute" title="Répondre à voix haute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    </div>
+    <div class="actions">
+      <button type="submit" id="okBtn">Valider</button>
+      <button type="button" class="ghost hide" id="helpBtn">Voir l'aide</button>
+    </div>
+  </form>
+  <div id="fb"></div>
+  <div class="actions"><button id="nextBtn" class="hide">Calcul suivant</button></div>
+</section>
+
+<!-- Fin de séance -->
+<section id="end" class="hide">
+  <style>
+  .recap{display:grid;gap:10px;margin-top:14px}
+  .rc{background:var(--card);border-radius:16px;padding:12px 14px;border:2px solid var(--line)}
+  .rc b{font-family:Fredoka,sans-serif;font-size:21px}
+  .rc .r{color:var(--soft)}
+  .rc.win{border-color:var(--leaf)}
+  </style>
+  <div class="top"><h2 style="font-size:34px" id="endTitle">Séance terminée</h2></div>
+  <div class="scene" id="endScene"><div class="bubble" id="endBubble"></div></div>
+  <p id="endLevel" style="font-weight:800;margin:14px 0 6px"></p>
+  <div class="bar"><i id="endBar"></i></div>
+  <h3 style="margin-top:20px;font-size:22px">Les corrections</h3>
+  <div class="recap" id="recap"></div>
+  <div class="actions"><button id="again">Nouvelle séance</button><button class="ghost" id="toHome">Changer de profil</button></div>
+</section>
+
+<!-- Fête des capybaras -->
+<style>
+#party{position:fixed;inset:0;background:#0008;display:grid;place-items:center;padding:16px;z-index:9}
+#party .box{background:var(--sky);border-radius:24px;max-width:560px;width:100%;overflow:hidden;text-align:center}
+#party p{font-family:Fredoka,sans-serif;font-size:26px;margin:12px 16px 4px;font-weight:600}
+#party button{margin:12px 0 18px}
+.conf{animation:fall 2.4s linear infinite}
+@keyframes fall{from{transform:translateY(-30px)}to{transform:translateY(160px)}}
+</style>
+<div id="party" class="hide" role="dialog" aria-modal="true" aria-label="Fête des capybaras"><div class="box"><div id="partyScene"></div><p>«&nbsp;Mais c'est super, tu es meilleur que moi&nbsp;!&nbsp;»</p><button id="partyOk">Merci les capybaras</button></div></div>
+
+<script>
+{
+const NB=' ';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R=x=>Math.round(x*1e6)/1e6;
+const NF=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:6});
+const f=n=>NF.format(R(n));
+const rnd=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+/* ---------- Capybara ---------- */
+function capy(mood,x=0,y=0,s=1,hat=false){
+  const eye=mood==='happy'?'<path d="M140 64q5-7 10 0" stroke="#2b1a0c" stroke-width="3" fill="none" stroke-linecap="round"/>'
+    :mood==='sad'?'<path d="M139 63q6 5 12 1" stroke="#2b1a0c" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M138 58l10-3" stroke="#2b1a0c" stroke-width="2" stroke-linecap="round"/>'
+    :'<circle cx="145" cy="63" r="3.5" fill="#2b1a0c"/>';
+  const mouth=mood==='sad'?'<path d="M152 87q7-4 14 0" stroke="#2b1a0c" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+    :'<path d="M151 83q8 7 16 0" stroke="#2b1a0c" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+  const extra=hat?'<path d="M124 46l14-34 14 34z" fill="#ff5d8f"/><circle cx="138" cy="12" r="5" fill="#ffb703"/>'
+    :mood==='happy'?'<circle cx="138" cy="40" r="9" fill="#f77f00"/><path d="M138 31q6-6 11-2q-6 4-11 2z" fill="#3f8f46"/>'
+    :mood==='sad'?'<path d="M162 52q3 6 0 8q-3-2 0-8z" fill="#7cc4e4"/>':'';
+  return `<g transform="translate(${x} ${y}) scale(${s})">
+  <rect x="58" y="108" width="12" height="20" rx="5" fill="#7d532d"/><rect x="118" y="108" width="12" height="20" rx="5" fill="#7d532d"/>
+  <ellipse cx="96" cy="94" rx="54" ry="32" fill="#9c6a3c"/>
+  <rect x="78" y="110" width="12" height="18" rx="5" fill="#8a5c33"/><rect x="104" y="110" width="12" height="18" rx="5" fill="#8a5c33"/>
+  <rect x="116" y="46" width="56" height="48" rx="22" fill="#a8743f"/>
+  <ellipse cx="127" cy="49" rx="8" ry="6" fill="#7d532d"/>
+  ${eye}<ellipse cx="165" cy="73" rx="4.5" ry="3.2" fill="#3b2614"/>${mouth}
+  ${mood==='happy'?'<ellipse cx="152" cy="77" rx="5" ry="3" fill="#ff8fa3" opacity=".6"/>':''}
+  ${extra}</g>`;
+}
+function scene(mood){
+  return `<svg viewBox="0 0 360 170" role="img" aria-label="Un capybara ${mood==='happy'?'joyeux':mood==='sad'?'un peu triste mais encourageant':'tranquille'} au bord d'une mare">
+  <rect width="360" height="170" fill="var(--sky)"/><circle cx="318" cy="34" r="20" fill="#ffb703"/>
+  <path d="M0 110q70-40 150-12t210-14v86H0z" fill="var(--leaf)" opacity=".55"/>
+  <path d="M0 130q90-22 190-6t170-4v50H0z" fill="var(--leaf)"/>
+  <ellipse cx="292" cy="146" rx="60" ry="13" fill="var(--water)"/>
+  <path d="M248 140v-34M256 142v-26M330 140v-30" stroke="#2f6b35" stroke-width="3" stroke-linecap="round"/>
+  ${capy(mood,120,10,1)}</svg>`;
+}
+function partyScene(){
+  let conf='';const cols=['#ff5d8f','#ffb703','#3f8f46','#4cc9f0','#f77f00'];
+  for(let i=0;i<26;i++)conf+=`<rect class="conf" style="animation-delay:-${(i*0.37)%2.4}s" x="${rnd(5,350)}" y="${rnd(-10,40)}" width="6" height="10" fill="${cols[i%5]}" transform="rotate(${rnd(0,90)})"/>`;
+  return `<svg viewBox="0 0 360 190" role="img" aria-label="Des capybaras font la fête"><rect width="360" height="190" fill="var(--sky)"/>
+  <path d="M0 140q90-22 190-6t170-4v60H0z" fill="var(--leaf)"/>
+  ${capy('happy',-40,60,.72,true)}${capy('happy',40,40,.82,true)}${capy('happy',130,58,.74,true)}${capy('happy',215,44,.8,true)}${conf}</svg>`;
+}
+
+/* ---------- Techniques ---------- */
+function parts(n){const s=String(n),o=[];for(let i=0;i<s.length;i++){const d=+s[i];if(d)o.push(d*10**(s.length-1-i))}return o.length?o:[0]}
+function exMul(a,b){
+  const big=Math.max(a,b),s=Math.min(a,b),P=big*s;
+  if(s===5)return{tech:'Multiplier par 5, c\'est multiplier par 10 puis prendre la moitié',steps:[`${f(big)} × 10 = ${f(big*10)}`,`${f(big*10)} ÷ 2 = ${f(P)}`],why:'5 est la moitié de 10 : on passe par 10, qui est facile, puis on divise par 2.'};
+  if(s===25)return{tech:'Multiplier par 25, c\'est multiplier par 100 puis diviser par 4',steps:[`${f(big)} × 100 = ${f(big*100)}`,`${f(big*100)} ÷ 4 = ${f(P)}`],why:'25 est le quart de 100 : on multiplie par 100, puis on prend la moitié de la moitié.'};
+  if(s===11)return{tech:'Multiplier par 11, c\'est multiplier par 10 et ajouter le nombre',steps:[`${f(big)} × 11 = ${f(big)} × 10 + ${f(big)}`,`${f(big*10)} + ${f(big)} = ${f(P)}`],why:'11 = 10 + 1 : on calcule × 10, puis on ajoute une fois le nombre.'};
+  if(s>=10){const base=s<100?10:100,Rn=Math.round(s/base)*base,d=s-Rn;
+    if(d&&Math.abs(d)<=2&&Rn>0){const ad=Math.abs(d);return{tech:'Arrondir puis compenser',steps:[`${f(s)} = ${f(Rn)} ${d>0?'+':'−'} ${ad}`,`${f(big)} × ${f(Rn)} = ${f(big*Rn)}`,`${f(big)} × ${ad} = ${f(big*ad)}`,`${f(big*Rn)} ${d>0?'+':'−'} ${f(big*ad)} = ${f(P)}`],why:`${f(s)} est tout près de ${f(Rn)} : on multiplie par le nombre rond, puis on corrige ${d>0?'en ajoutant':'en retirant'} ce qu'il manque ou ce qu'on a en trop.`}}}
+  let dec=s,keep=big; if(s<10&&big>=10){dec=big;keep=s}
+  const ps=parts(dec);
+  if(ps.length===1){const z=String(dec).length-1,dg=dec/10**z;return{tech:'Multiplier par le chiffre, puis ajouter les zéros',steps:[`${f(keep)} × ${dg} = ${f(keep*dg)}`,`${f(keep*dg)} × ${f(10**z)} = ${f(P)}`],why:'Un nombre rond, c\'est un chiffre suivi de zéros : on multiplie par le chiffre, puis on ajoute les zéros.'}}
+  const sw=dec===big;const st=[sw?`${f(dec)} × ${f(keep)} = (${ps.map(f).join(' + ')}) × ${f(keep)}`:`${f(keep)} × ${f(dec)} = ${f(keep)} × (${ps.map(f).join(' + ')})`,...ps.map(p=>sw?`${f(p)} × ${f(keep)} = ${f(keep*p)}`:`${f(keep)} × ${f(p)} = ${f(keep*p)}`),`${ps.map(p=>f(keep*p)).join(' + ')} = ${f(P)}`];
+  let why=`On découpe ${f(dec)} selon la valeur de ses chiffres, on multiplie chaque morceau, puis on additionne. C'est la même idée que le calcul posé, mais en commençant par les grands nombres.`;
+  if(ps.length===2&&ps[1]*2===ps[0])why+=` Astuce : ${f(keep)} × ${f(ps[1])} est la moitié de ${f(keep)} × ${f(ps[0])}.`;
+  return{tech:'Décomposer un nombre et multiplier chaque morceau',steps:st,why};
+}
+function exAdd(a,b,sub){
+  const op=sub?'−':'+',A=sub?R(a-b):R(a+b);
+  if(!Number.isInteger(b)){const bi=Math.trunc(b),bf=R(b-bi);
+    if(!bi)return{tech:'Calculer les dixièmes et centièmes ensemble',steps:[`${f(a)} ${op} ${f(b)} = ${f(A)}`],why:'On aligne mentalement les chiffres après la virgule.'};
+    const m=sub?R(a-bi):R(a+bi);
+    return{tech:`${sub?'Retirer':'Ajouter'} la partie entière, puis la partie décimale`,steps:[`${f(b)} = ${f(bi)} + ${f(bf)}`,`${f(a)} ${op} ${f(bi)} = ${f(m)}`,`${f(m)} ${op} ${f(bf)} = ${f(A)}`],why:'On traite d\'abord les nombres entiers, plus faciles, puis ce qui est après la virgule.'}}
+  const u=b%10;
+  if(b>=10&&(u===9||u===8)){const Rn=b+10-u,k=10-u,m=sub?a-Rn:a+Rn;
+    return{tech:'Arrondir puis compenser',steps:[`${f(b)} = ${f(Rn)} − ${k}`,`${f(a)} ${op} ${f(Rn)} = ${f(m)}`,`${f(m)} ${sub?'+':'−'} ${k} = ${f(A)}`],why:`${f(b)} est proche de ${f(Rn)} : on ${sub?'retire':'ajoute'} le nombre rond, puis on corrige de ${k}.`}}
+  const ps=parts(b);
+  if(ps.length===1)return{tech:`${sub?'Retirer':'Ajouter'} un nombre rond`,steps:[`${f(a)} ${op} ${f(b)} = ${f(A)}`],why:'Seul un chiffre change : celui du rang concerné.'};
+  const st=[`${f(b)} = ${ps.map(f).join(' + ')}`];let m=a;
+  for(const p of ps){const n=sub?m-p:m+p;st.push(`${f(m)} ${op} ${f(p)} = ${f(n)}`);m=n}
+  return{tech:`${sub?'Retirer':'Ajouter'} morceau par morceau`,steps:st,why:`On découpe ${f(b)} selon la valeur de ses chiffres, et on les ${sub?'retire':'ajoute'} une par une, des plus grands aux plus petits.`};
+}
+function exDiv(a,d,q){
+  if(d===5)return{tech:'Diviser par 5, c\'est multiplier par 2 puis diviser par 10',steps:[`${f(a)} × 2 = ${f(a*2)}`,`${f(a*2)} ÷ 10 = ${f(q)}`],why:'Diviser par 5 revient à diviser par 10 puis doubler : l\'ordre importe peu.'};
+  if(d===25)return{tech:'Diviser par 25, c\'est multiplier par 4 puis diviser par 100',steps:[`${f(a)} × 4 = ${f(a*4)}`,`${f(a*4)} ÷ 100 = ${f(q)}`],why:'Il y a 4 fois 25 dans 100.'};
+  const ps=parts(q);
+  if(ps.length===1)return{tech:'Retrouver la table',steps:[`${f(d)} × ${f(q)} = ${f(a)}`,`donc ${f(a)} ÷ ${f(d)} = ${f(q)}`],why:'Diviser, c\'est chercher le nombre qui, multiplié par le diviseur, redonne le nombre de départ.'};
+  return{tech:'Découper le nombre en multiples du diviseur',steps:[`${f(a)} = ${ps.map(p=>f(d*p)).join(' + ')}`,...ps.map(p=>`${f(d*p)} ÷ ${f(d)} = ${f(p)}`),`${ps.map(f).join(' + ')} = ${f(q)}`],why:`On cherche de gros morceaux faciles à diviser par ${f(d)} (comme ${f(d)} × ${f(ps[0])} = ${f(d*ps[0])}), puis on additionne les quotients.`};
+}
+function exDec(A,p,B,q){
+  const a=R(A/10**p),b=R(B/10**q),ans=R(A*B/10**(p+q)),inner=exMul(A,B),n=p+q;
+  const ra=Math.round(a)||1,rb=Math.round(b)||1;
+  return{tech:'Calculer sans virgule, puis la replacer',steps:[`Sans virgules${NB}: ${f(A)} × ${f(B)}`,...inner.steps,`${n} chiffre${n>1?'s':''} après la virgule en tout${NB}: ${f(ans)}`,`Vérification${NB}: ${f(a)} ≈ ${f(ra)} et ${f(b)} ≈ ${f(rb)}, donc environ ${f(ra*rb)}`],why:`On multiplie comme des nombres entiers (technique${NB}: ${inner.tech.toLowerCase()}), puis on compte les chiffres après la virgule dans les deux nombres. L'ordre de grandeur permet de vérifier qu'on n'a pas déplacé la virgule.`};
+}
+
+/* ---------- Générateurs par niveau ---------- */
+function mk(a,op,b,ans,ex){return{a,b,op,ans:R(ans),txt:`${f(a)} ${op} ${f(b)}`,...ex}}
+const nz=x=>x%10===0?x+1:x;
+const G={
+  mul(L){const t=[[rnd(12,30),rnd(2,5)],pick([[rnd(13,49),rnd(3,9)],[rnd(14,98),5]]),[rnd(23,89),pick([11,12,15,19,21])],pick([[rnd(23,89),rnd(13,39)],[rnd(13,48),25]]),[rnd(12,95)*10,rnd(12,25)],[rnd(120,499),rnd(12,35)],[rnd(120,499),pick([99,101,98,102,19,21,49,51])],[rnd(120,699),pick([rnd(110,250),199,201,298,302])],[rnd(1000,4999),rnd(12,59)],[rnd(1000,9999),rnd(120,499)]][L-1];
+    return mk(t[0],'×',t[1],t[0]*t[1],exMul(t[0],t[1]))},
+  dec(L){const t=[null,null,null,null,[nz(rnd(11,95)),1,rnd(2,9),0],[nz(rnd(11,49)),1,nz(rnd(11,29)),1],[nz(rnd(101,499)),1,rnd(2,9),0],[nz(rnd(1001,4999)),2,rnd(2,9),0],[nz(rnd(1001,9999)),2,nz(rnd(11,59)),1],[nz(rnd(1001,9999)),2,nz(rnd(101,499)),1]][L-1];
+    const [A,p,B,q]=t;return mk(R(A/10**p),'×',R(B/10**q),A*B/10**(p+q),exDec(A,p,B,q))},
+  add(L){const t=[()=>[rnd(12,49),rnd(11,39)],()=>[rnd(25,89),pick([19,29,38,48,rnd(11,39)])],()=>[rnd(120,899),rnd(12,89)],()=>[rnd(120,899),rnd(119,499)],()=>[rnd(101,899)/10,nz(rnd(11,99))/10],()=>[rnd(1201,8999)/100,nz(rnd(101,999))/100],()=>[rnd(1200,8999),rnd(120,999)],()=>[rnd(10001,89999)/100,nz(rnd(1001,9999))/100],()=>[rnd(12000,89999),rnd(1200,9999)],()=>[rnd(100001,899999)/100,nz(rnd(10001,99999))/100]][L-1]();
+    const [a,b]=t.map(R);return mk(a,'+',b,a+b,exAdd(a,b,false))},
+  sub(L){const t=[()=>{const a=rnd(30,99);return[a,rnd(11,Math.min(a-5,49))]},()=>pick([[100,rnd(11,89)],[rnd(50,99),pick([19,29,18,28])]]),()=>[rnd(200,999),rnd(12,89)],()=>[rnd(400,999),rnd(119,399)],()=>[rnd(301,999)/10,nz(rnd(11,299))/10],()=>[rnd(2001,9999)/100,nz(rnd(101,1999))/100],()=>[rnd(2000,9999),rnd(120,999)],()=>[rnd(20001,99999)/100,nz(rnd(1001,19999))/100],()=>[rnd(20000,99999),rnd(1200,19999)],()=>[rnd(200001,999999)/100,nz(rnd(10001,199999))/100]][L-1]();
+    const [a,b]=t.map(R);return mk(a,'−',b,a-b,exAdd(a,b,true))},
+  div(L){const t=[[rnd(2,9),rnd(2,10)],[rnd(3,9),rnd(11,19)],[rnd(2,9),rnd(21,60)],[pick([11,12,15,20,25]),rnd(12,40)],[pick([12,15,16,24,5]),rnd(20,60)],[rnd(3,9),rnd(120,999)],[rnd(12,25),rnd(100,400)],[rnd(11,30),rnd(100,999)],[rnd(11,49),rnd(1000,2999)],[rnd(31,99),rnd(200,999)]][L-1];
+    const [d,q]=t;return mk(d*q,'÷',d,q,exDiv(d*q,d,q))}
+};
+const opsFor=L=>L<5?['add','sub','mul','div']:['add','sub','mul','div','dec'];
+const timeFor=L=>90+(L-1)*7;
+const TEST=[[1,'add'],[2,'sub'],[3,'mul'],[4,'div'],[5,'add'],[6,'dec'],[7,'mul'],[9,'div']];
+
+/* ---------- Petit évaluateur (pour relire les étapes) ---------- */
+function evalExpr(src){
+  const s=src.replace(/[\s  ]/g,'').replace(/[x×X]/g,'*').replace(/[÷:]/g,'/').replace(/[−–]/g,'-').replace(/(\d),(\d)/g,'$1.$2');
+  if(!s||!/^[\d.+\-*/()]+$/.test(s))return NaN;let i=0;
+  const num=()=>{const m=/^\d+(\.\d+)?/.exec(s.slice(i));if(!m)throw 0;i+=m[0].length;return +m[0]};
+  const fac=()=>{if(s[i]==='-'){i++;return -fac()}if(s[i]==='('){i++;const v=ex();if(s[i]!==')')throw 0;i++;return v}return num()};
+  const term=()=>{let v=fac();while(s[i]==='*'||s[i]==='/'){const o=s[i++],w=fac();v=o==='*'?v*w:v/w}return v};
+  const ex=()=>{let v=term();while(s[i]==='+'||s[i]==='-'){const o=s[i++],w=term();v=o==='+'?v+w:v-w}return v};
+  try{const v=ex();return i===s.length?v:NaN}catch(e){return NaN}
+}
+function checkLines(text){
+  return text.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{
+    if(!l.includes('='))return{l,ok:null};
+    const v=l.split('=').map(evalExpr);if(v.some(x=>!isFinite(x)))return{l,ok:null};
+    return{l,ok:v.every(x=>Math.abs(x-v[0])<1e-6*Math.max(1,Math.abs(v[0])))}});
+}
+function parseAns(t){
+  t=String(t).trim().toLowerCase();
+  const m=/-?\d[\d\s  ]*(?:[.,]\d+)?/.exec(t);
+  if(m)return +m[0].replace(/[\s  ]/g,'').replace(',','.');
+  return wordsToNum(t);
+}
+function wordsToNum(t){
+  const U={zéro:0,un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12,treize:13,quatorze:14,quinze:15,seize:16,vingt:20,vingts:20,trente:30,quarante:40,cinquante:50,soixante:60,cent:100,cents:100,mille:1000,million:1e6,millions:1e6};
+  const [ip,dp]=t.split(/\s*virgule\s*/);
+  const conv=s=>{if(!s)return 0;let tot=0,cur=0,any=false;for(const w of s.replace(/-/g,' ').split(/\s+/)){if(w==='et'||!w)continue;if(!(w in U))return NaN;any=true;const v=U[w];
+      if(v===100){cur=(cur||1)*100}else if(v>=1000){tot+=(cur||1)*v;cur=0}else if(v===20&&cur%100===4){cur+=76}else cur+=v}
+    return any?tot+cur:NaN};
+  const a=conv(ip);if(dp===undefined)return a;const b=conv(dp);if(!isFinite(b))return NaN;
+  const digits=dp.trim().startsWith('zéro')?('0'+b):String(b);return +(a+'.'+digits);
+}
+
+/* ---------- Stockage ---------- */
+const KEY='capy-calcul-v1';let profiles={};
+try{profiles=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){profiles={}}
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(profiles))}catch(e){}}
+function save(p){p.updatedAt=Date.now();profiles[p.id]=p;saveLocal()}
+function initStore(){let ok=true;try{localStorage.setItem(KEY+'-t','1');localStorage.removeItem(KEY+'-t')}catch(e){ok=false}
+  $('storeNote').textContent=ok?'Profils et progression enregistrés uniquement sur ce téléphone, dans ce navigateur.':'Ce navigateur bloque l\'enregistrement : la progression sera perdue en fermant la page.'}
+
+/* ---------- Voix ---------- */
+let rec=null;
+function speakable(s){return s.replace(/×/g,' fois ').replace(/÷/g,' divisé par ').replace(/−/g,' moins ').replace(/\+/g,' plus ').replace(/=/g,' égale ').replace(/≈/g,' environ ')}
+function speak(text){
+  if(!cur||!cur.voice||!window.speechSynthesis)return;
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(speakable(text));u.lang='fr-FR';
+    const v=speechSynthesis.getVoices().find(x=>/^fr/i.test(x.lang));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(SR){$('micBtn').classList.remove('hide');
+  $('micBtn').addEventListener('click',()=>{
+    if(rec){try{rec.stop()}catch(e){}return}
+    try{rec=new SR();rec.lang='fr-FR';rec.interimResults=true;rec.maxAlternatives=1}catch(e){$('micBtn').classList.add('hide');return}
+    $('micBtn').setAttribute('aria-pressed','true');
+    rec.onresult=ev=>{const r=ev.results[ev.results.length-1];const t=r[0].transcript;
+      if(r.isFinal){const v=parseAns(t);$('ansIn').value=isFinite(v)?f(v).replace(/ /g,' '):t}else $('ansIn').placeholder=t};
+    rec.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed')$('micBtn').classList.add('hide')};
+    rec.onend=()=>{rec=null;$('micBtn').setAttribute('aria-pressed','false')};
+    try{rec.start()}catch(e){rec=null;$('micBtn').setAttribute('aria-pressed','false')}
+  });
+}
+
+/* ---------- Accueil ---------- */
+const days=t=>t?Math.floor((Date.now()-t)/864e5):null;
+function renderHome(){
+  const list=Object.values(profiles).sort((a,b)=>a.created-b.created);
+  $('profiles').innerHTML=list.map(p=>{const d=days(p.last);const pct=p.placed?((p.level-1)*5+p.streak)/50*100:0;
+    return `<div class="prof"><div><h3>${esc(p.name)}</h3><small>${p.placed?`Niveau ${p.level} sur 10 · ${p.streak}/5 réussites d'affilée`:'Test de départ à faire'}${d!==null?` · dernière séance ${d===0?'aujourd\'hui':d===1?'hier':`il y a ${d} jours`}`:''}</small></div>
+    <button data-go="${esc(p.id)}">${p.placed?'Jouer':'Commencer'}</button>
+    ${p.placed?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}
+    ${d!==null&&d>=2?`<div class="remind">Coucou ${esc(p.name)}, ça te dirait de faire un peu de calcul mental${NB}?</div>`:''}</div>`}).join('')||'<p>Ajoutez un premier joueur pour commencer.</p>';
+  const late=list.find(p=>days(p.last)>=2);
+  $('homeBubble').textContent=late?`Coucou ${late.name}, le capybara t'attend${NB}!`:`Coucou${NB}! Qui s'entraîne aujourd'hui${NB}?`;
+}
+$('homeScene').insertAdjacentHTML('afterbegin',scene('happy'));
+$('endScene').insertAdjacentHTML('afterbegin',scene('happy'));
+$('partyScene').innerHTML=partyScene();
+$('addForm').addEventListener('submit',e=>{e.preventDefault();const n=$('newName').value.trim();if(!n)return;
+  const id='p'+Date.now().toString(36);save({id,name:n,level:1,streak:0,placed:false,voice:false,created:Date.now(),last:null,sessions:[]});$('newName').value='';renderHome()});
+$('profiles').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(!b)return;start(profiles[b.dataset.go])});
+
+/* ---------- Jeu ---------- */
+let cur=null,mode='session',queue=[],qi=0,q=null,results=[],tick=null,tEnd=0,attempts=0,helped=false,done=false,lastOp='';
+const show=id=>{for(const s of ['home','play','end'])$(s).classList.toggle('hide',s!==id);scrollTo(0,0)};
+function start(p){cur=p;mode=p.placed?'session':'test';qi=0;results=[];lastOp='';
+  queue=mode==='test'?TEST.map(([L,op])=>({...G[op](L),lvl:L})):Array.from({length:5},()=>next(p.level));
+  $('who').textContent=p.name+(mode==='test'?' · test de départ':` · niveau ${p.level}`);
+  $('voiceBtn').setAttribute('aria-pressed',p.voice?'true':'false');show('play');ask()}
+function next(L){let op;const ops=opsFor(L);do op=pick(ops);while(op===lastOp);lastOp=op;return G[op](L)}
+function setCapy(mood,msg){$('playScene').innerHTML=scene(mood);$('bubble').textContent=msg||''}
+function hud(){
+  $('qnum').textContent=mode==='test'?`Test · calcul ${qi+1} sur ${queue.length}`:`Calcul ${qi+1} sur 5`;
+  $('dots').innerHTML=mode==='test'?'':Array.from({length:5},(_,i)=>`<i class="${i<cur.streak?'on':''}"></i>`).join('');
+  $('lvlbar').style.width=mode==='test'?(qi/queue.length*100)+'%':(((cur.level-1)*5+cur.streak)/50*100)+'%';
+}
+function ask(){
+  q=queue[qi];attempts=0;helped=false;done=false;hud();
+  setCapy('calm',mode==='test'?'Fais de ton mieux, sans aide pour ce test.':'À toi de jouer !');
+  $('calc').textContent=q.txt;$('stepsIn').value='';$('ansIn').value='';$('ansIn').placeholder='';
+  $('fb').innerHTML='';$('nextBtn').classList.add('hide');$('helpBtn').classList.add('hide');
+  $('ansForm').classList.remove('hide');$('okBtn').disabled=false;
+  const T=timeFor(mode==='test'?Math.min(q.lvl||5,10):cur.level);tEnd=Date.now()+T*1000;clearInterval(tick);
+  tick=setInterval(()=>{const left=Math.max(0,tEnd-Date.now());$('timebar').style.width=(left/(T*1000)*100)+'%';
+    $('timer').classList.toggle('low',left<20000);const s=Math.ceil(left/1000);$('timeleft').textContent=`${Math.floor(s/60)}${NB}min${NB}${String(s%60).padStart(2,'0')}`;
+    if(!left){clearInterval(tick);timeout()}},250);
+  speak(q.txt);
+}
+function stepsHTML(arr){return `<ol class="steps">${arr.map(s=>`<li>${esc(s)}</li>`).join('')}</ol>`}
+function explainHTML(){return `<h3>La technique${NB}: ${esc(q.tech.toLowerCase())}</h3>${stepsHTML(q.steps)}<p class="why">${esc(q.why)}</p>`}
+function userStepsHTML(){const c=checkLines($('stepsIn').value);if(!c.length)return'';
+  return `<h3 style="margin-top:14px">Tes étapes</h3><ol class="steps">${c.map(x=>`<li class="${x.ok===true?'ok':x.ok===false?'ko':''}">${esc(x.l)}</li>`).join('')}</ol>`}
+function finish(success,correct,user){
+  done=true;clearInterval(tick);$('ansForm').classList.add('hide');$('helpBtn').classList.add('hide');
+  results.push({txt:q.txt,ans:q.ans,user,success,correct,tech:q.tech,steps:q.steps,why:q.why});
+  let lvlMsg='';
+  if(mode==='session'){
+    if(success){cur.streak++;if(cur.streak>=5){if(cur.level<10){cur.level++;lvlMsg=`Bravo, niveau ${cur.level} débloqué${NB}!`}else lvlMsg=`Cinq réussites d'affilée au niveau 10${NB}: champion${NB}!`;cur.streak=0}}
+    else cur.streak=0;
+    save(cur);hud();
+  }
+  $('nextBtn').textContent=qi+1<queue.length?'Calcul suivant':'Voir le bilan';$('nextBtn').classList.remove('hide');
+  return lvlMsg;
+}
+$('ansForm').addEventListener('submit',e=>{e.preventDefault();if(done)return;
+  const v=parseAns($('ansIn').value);if(!isFinite(v)){$('ansIn').focus();return}
+  attempts++;const correct=Math.abs(v-q.ans)<1e-6*Math.max(1,Math.abs(q.ans));
+  if(correct){
+    const success=attempts===1&&!helped;
+    const msg=success?'Bravo, tu fais des progrès !':'Bravo, tu y es arrivé !';
+    setCapy('happy',msg);const lv=finish(success,true,v);
+    $('fb').innerHTML=`<div class="fb">${lv?`<div class="levelup">${esc(lv)}</div>`:''}<h3 style="color:var(--leaf)">${f(q.ans)}, c'est juste${NB}!</h3>${mode==='test'?'':explainHTML()}${userStepsHTML()}<div id="ai"></div></div>`;
+    speak(msg+(lv?' '+lv:''));analyse(v,true);
+  }else if(mode==='test'||attempts>=2){
+    const msg='C\'est pas grave, tente encore un coup, tu vas y arriver.';
+    setCapy('sad',msg);finish(false,false,v);
+    $('fb').innerHTML=`<div class="fb"><h3>La bonne réponse${NB}: ${f(q.ans)}</h3>${mode==='test'?'':explainHTML()}${userStepsHTML()}<div id="ai"></div></div>`;
+    speak(mode==='test'?'La bonne réponse était '+f(q.ans):msg+' La technique : '+q.steps.join('. '));if(mode!=='test')analyse(v,false);
+  }else{
+    const msg='C\'est pas grave, tente encore un coup, tu vas y arriver.';
+    setCapy('sad',msg);if(mode==='session'){cur.streak=0;save(cur);hud()}
+    $('helpBtn').classList.remove('hide');$('fb').innerHTML=`<div class="fb"><h3>Pas tout à fait…</h3><p class="why">Corrige ta réponse, ou ouvre l'aide.</p>${userStepsHTML()}</div>`;
+    speak(msg);$('ansIn').select();
+  }
+});
+$('helpBtn').addEventListener('click',()=>{helped=true;$('helpBtn').classList.add('hide');
+  const h=`Piste${NB}: ${q.tech.toLowerCase()}. Commence par${NB}: ${q.steps[0]}`;
+  $('fb').innerHTML=`<div class="fb"><h3>Un coup de pouce</h3><p>${esc(h)}</p></div>`;setCapy('calm','Je te mets sur la piste !');speak(h)});
+function timeout(){if(done)return;
+  const msg='Le temps est écoulé. C\'est pas grave, regarde la technique.';setCapy('sad',msg);finish(false,false,null);
+  $('fb').innerHTML=`<div class="fb"><h3>La bonne réponse${NB}: ${f(q.ans)}</h3>${mode==='test'?'':`<p class="why">L'aide${NB}: commence par ${esc(q.steps[0])}</p>`+explainHTML()}</div>`;
+  speak(msg+(mode==='test'?'':' '+q.steps.join('. ')));
+}
+$('nextBtn').addEventListener('click',()=>{qi++;if(qi<queue.length)ask();else end()});
+$('replay').addEventListener('click',()=>{if(!cur)return;const was=cur.voice;cur.voice=true;speak(q.txt);cur.voice=was});
+$('voiceBtn').addEventListener('click',()=>{cur.voice=!cur.voice;save(cur);$('voiceBtn').setAttribute('aria-pressed',cur.voice?'true':'false');if(cur.voice)speak(q?q.txt:'')});
+$('quit').addEventListener('click',()=>{clearInterval(tick);renderHome();show('home')});
+
+/* ---------- Relecture des étapes ---------- */
+function analyse(user,correct){
+  const c=checkLines($('stepsIn').value).filter(x=>x.ok!==null);const box=$('ai');if(!c.length||!box)return;
+  const wrong=c.filter(x=>!x.ok).length,ref=q.steps.filter(x=>x.includes('=')).length;
+  let msg;
+  if(wrong)msg=`${wrong===1?'Une de tes étapes contient':wrong+' de tes étapes contiennent'} une erreur (marquée ✗). Compare-la avec la technique ci-dessus.`;
+  else if(correct&&c.length<ref)msg=`Toutes tes étapes sont justes, et tu as fait plus court que ma technique (${c.length} étape${c.length>1?'s':''} au lieu de ${ref}).`;
+  else if(correct)msg='Toutes tes étapes sont justes. Bien joué !';
+  else msg='Tes étapes sont justes, mais elles ne mènent pas encore au bon résultat. Regarde la technique pour la suite.';
+  box.innerHTML='<h3 style="margin-top:14px">L\'avis du capybara</h3>';const p=document.createElement('p');p.style.fontWeight='700';p.textContent=msg;box.appendChild(p);
+  if(!wrong&&correct&&c.length<ref){$('party').classList.remove('hide');speak('Mais c\'est super, tu es meilleur que moi !');$('partyOk').focus()}
+}
+$('partyOk').addEventListener('click',()=>$('party').classList.add('hide'));
+
+/* ---------- Bilan ---------- */
+function end(){
+  clearInterval(tick);const ok=results.filter(r=>r.correct).length;
+  if(mode==='test'){let n=0;for(const r of results){if(r.correct)n++;else break}
+    cur.level=Math.max(1,Math.min(10,TEST[Math.max(0,n-1)][0]));if(!n)cur.level=1;cur.placed=true;cur.streak=0;
+    $('endTitle').textContent='Test terminé';$('endBubble').textContent=`On commence au niveau ${cur.level}${NB}!`;
+  }else{$('endTitle').textContent='Séance terminée';$('endBubble').textContent=ok>=3?'Bravo, tu fais des progrès !':'C\'est pas grave, on remet ça dans deux jours !'}
+  cur.last=Date.now();cur.sessions=[...(cur.sessions||[]),{d:Date.now(),lvl:cur.level,ok,n:results.length,test:mode==='test'}].slice(-40);save(cur);
+  $('endLevel').textContent=`${cur.name} · niveau ${cur.level} sur 10 · ${cur.streak}/5 réussites d'affilée · ${ok} bonne${ok>1?'s':''} réponse${ok>1?'s':''} sur ${results.length}`;
+  $('endBar').style.width=(((cur.level-1)*5+cur.streak)/50*100)+'%';
+  $('recap').innerHTML=results.map(r=>`<div class="rc ${r.success?'win':''}"><b>${esc(r.txt)} = ${f(r.ans)}</b><div class="r">Ta réponse${NB}: ${r.user===null?'temps écoulé':f(r.user)} ${r.correct?(r.success?'· réussite':'· juste après coup'):'· à revoir'}</div><div class="r" style="margin-top:6px;font-weight:800;color:var(--ink)">Technique${NB}: ${esc(r.tech.toLowerCase())}</div>${stepsHTML(r.steps)}<p class="why">${esc(r.why)}</p></div>`).join('');
+  show('end');speak($('endBubble').textContent);
+}
+$('again').addEventListener('click',()=>start(cur));
+$('toHome').addEventListener('click',()=>{renderHome();show('home')});
+
+renderHome();initStore();
+}
+</script>
+</body>
+</html>
