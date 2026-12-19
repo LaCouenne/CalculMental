@@ -195,58 +195,109 @@ function partyScene(){
   ${capy('happy',-40,60,.72,true)}${capy('happy',40,40,.82,true)}${capy('happy',130,58,.74,true)}${capy('happy',215,44,.8,true)}${conf}</svg>`;
 }
 
-/* ---------- Techniques (chaque étape : [calcul, explication]) ---------- */
+/* ---------- Techniques : on compare plusieurs méthodes et on garde la plus légère ---------- */
 function parts(n){const s=String(n),o=[];for(let i=0;i<s.length;i++){const d=+s[i];if(d)o.push(d*10**(s.length-1-i))}return o.length?o:[0]}
 const zeros=k=>`${k} zéro${k>1?'s':''}`;
+const lesZ=k=>k===1?'le zéro':`les ${k} zéros`;
 const rang=p=>p<10?'unités':p<100?'dizaines':p<1000?'centaines':p<1e4?'milliers':p<1e5?'dizaines de milliers':'centaines de milliers';
-function exMul(a,b){
-  const big=Math.max(a,b),s=Math.min(a,b),P=big*s;
-  if(s===5)return{tech:'Multiplier par 10, puis prendre la moitié',steps:[[`${f(big)} × 10 = ${f(big*10)}`,'Multiplier par 10 est facile : on ajoute un zéro.'],[`${f(big*10)} ÷ 2 = ${f(P)}`,'5 est la moitié de 10, donc le résultat est la moitié.']],why:'Multiplier par 5 de tête est difficile, mais ×10 puis la moitié se fait sans retenue à garder en mémoire.'};
-  if(s===25){const h=big*50;return{tech:'Multiplier par 100, puis diviser par 4',steps:[[`${f(big)} × 100 = ${f(big*100)}`,'On ajoute deux zéros.'],[`${f(big*100)} ÷ 2 = ${f(h)}`,'On prend la moitié…'],[`${f(h)} ÷ 2 = ${f(P)}`,'… puis encore la moitié : diviser par 4, c\'est prendre deux fois la moitié.']],why:'25 est le quart de 100. Passer par 100 évite de multiplier par 25 directement.'}}
-  if(s===11)return{tech:'Multiplier par 10, puis ajouter le nombre',steps:[[`${f(big)} × 11 = ${f(big)} × 10 + ${f(big)}`,'11, c\'est 10 + 1.'],[`${f(big)} × 10 = ${f(big*10)}`,'On ajoute un zéro.'],[`${f(big*10)} + ${f(big)} = ${f(P)}`,'On ajoute une fois le nombre.']],why:'Avec 11, il ne reste qu\'une addition à faire.'};
-  if(s===15){const X=big*10,H=big*5;return{tech:'Multiplier par 10, puis ajouter la moitié',steps:[[`${f(big)} × 15 = ${f(big)} × 10 + ${f(big)} × 5`,'15, c\'est 10 + 5.'],[`${f(big)} × 10 = ${f(X)}`,'On ajoute un zéro.'],[`${f(X)} ÷ 2 = ${f(H)}`,`× 5, c'est la moitié de × 10 : pas besoin de recalculer.`],[`${f(X)} + ${f(H)} = ${f(P)}`,'On additionne les deux résultats.']],why:'Le deuxième morceau se déduit du premier par une simple moitié : c\'est plus rapide qu\'une vraie multiplication par 5.'}}
-  if(s>=10){const base=s<100?10:100,Rn=Math.round(s/base)*base,d=s-Rn;
-    if(d&&Math.abs(d)<=2&&Rn>0){const ad=Math.abs(d),plus=d>0;return{tech:'Arrondir à un nombre rond, puis compenser',steps:[[`${f(s)} = ${f(Rn)} ${plus?'+':'−'} ${ad}`,`${f(s)} est tout près du nombre rond ${f(Rn)}.`],[`${f(big)} × ${f(Rn)} = ${f(big*Rn)}`,`On multiplie par ${f(Rn)} : ${f(big)} × ${Rn/base}, puis on ajoute ${zeros(String(base).length-1)}.`],[`${f(big)} × ${ad} = ${f(big*ad)}`,plus?`Il manque encore ${ad} fois ${f(big)}.`:`On a compté ${ad} fois ${f(big)} en trop.`],[`${f(big*Rn)} ${plus?'+':'−'} ${f(big*ad)} = ${f(P)}`,plus?'On ajoute ce qui manquait.':'On retire ce qu\'on a compté en trop.']],why:`Multiplier par un nombre rond est très facile. Comme ${f(s)} n'est qu'à ${ad} de ${f(Rn)}, la correction est petite.`}}}
-  let dec=s,keep=big;if(s<10&&big>=10){dec=big;keep=s}
-  const sw=dec===big,ps=parts(dec),m=(x,y)=>sw?`${f(x)} × ${f(y)}`:`${f(y)} × ${f(x)}`;
-  if(ps.length===1){const z=String(dec).length-1,dg=dec/10**z;return{tech:'Multiplier par le chiffre, puis ajouter les zéros',steps:[[`${f(keep)} × ${dg} = ${f(keep*dg)}`,`On oublie d'abord les zéros de ${f(dec)}.`],[`${f(keep*dg)} × ${f(10**z)} = ${f(P)}`,`On remet les ${zeros(z)} à la fin.`]],why:'Un nombre rond, c\'est un chiffre suivi de zéros : il n\'y a qu\'un petit produit à faire.'}}
-  const st=[[`${m(dec,keep)} = ${sw?`(${ps.map(f).join(' + ')}) × ${f(keep)}`:`${f(keep)} × (${ps.map(f).join(' + ')})`}`,`On découpe ${f(dec)} selon la valeur de ses chiffres.`]];
-  for(const p of ps){const z=String(p).length-1,dg=p/10**z;
-    st.push([`${m(p,keep)} = ${f(keep*p)}`,z?`${f(keep)} × ${dg} = ${f(keep*dg)}, puis on ajoute ${zeros(z)}.`:`Produit des ${rang(p)}, avec la table de ${dg}.`])}
-  st.push([`${ps.map(p=>f(keep*p)).join(' + ')} = ${f(P)}`,'On additionne les résultats, en commençant par le plus grand.']);
-  let why=`On commence par les plus grands morceaux, ce qui permet de garder en tête un résultat qui grandit petit à petit.`;
-  if(ps.length===2&&ps[1]*2===ps[0])why+=` Astuce : ${m(ps[1],keep)} est la moitié de ${m(ps[0],keep)}.`;
-  return{tech:'Découper un nombre et multiplier chaque morceau',steps:st,why};
+const rangS=(p,sc)=>{const v=p/sc;return v>=1?rang(Math.round(v)):v>=0.1-1e-9?'dixièmes':'centièmes'};
+const nzc=n=>String(Math.abs(Math.round(n))).replace(/0/g,'').length;
+const isR=n=>n>0&&nzc(n)===1;
+const tz=n=>{let k=0;while(n&&n%10===0){n/=10;k++}return k};
+const stripZ=n=>n/10**tz(n);
+function carA(x,y){let c=0,n=0;while(x||y||c){const s=x%10+y%10+c;c=s>=10?1:0;n+=c;x=Math.floor(x/10);y=Math.floor(y/10)}return n}
+function borS(x,y){let b=0,n=0;while(y||b){const d=x%10-y%10-b;b=d<0?1:0;n+=b;x=Math.floor(x/10);y=Math.floor(y/10)}return n}
+function carM(x,dg){let c=0,n=0;while(x){const p=(x%10)*dg+c;c=Math.floor(p/10);if(c)n++;x=Math.floor(x/10)}return n}
+const cA=(x,y)=>1+1.5*carA(x,y)+.25*nzc(x+y);
+const cS=(x,y)=>1+1.5*borS(x,y)+.25*nzc(x-y);
+const cC=(x,y)=>1.2+.25*nzc(x-y)+(x-y>=10?.8:0); /* écart jusqu'à un nombre rond : un complément connu */
+function cM(x,y){if(!isR(y)&&isR(x))[x,y]=[y,x];if(!isR(y))return 3+nzc(x)*nzc(y)*1.5;const dg=+String(y)[0];if(dg===1)return .3;return 1+carM(stripZ(x),dg)+.3*nzc(x)+.25*nzc(x*y)}
+function cH(x){let odd=0;const s=String(x);for(let i=0;i<s.length-1;i++)if(+s[i]%2)odd++;return 1+.6*odd+.25*nzc(x/2)}
+const M=(tech,why,steps)=>({tech,why,steps,cost:steps.reduce((t,s)=>t+s[2],0)});
+const best=C=>C.sort((a,b)=>a.cost-b.cost||a.steps.length-b.steps.length)[0];
+const out=m=>({tech:m.tech,why:m.why,steps:m.steps.map(s=>[s[0],s[1]])});
+
+/* Addition et soustraction (nombres décimaux traités en dixièmes ou centièmes) */
+function bestAdd(x,y,sc,sub){
+  const F=v=>f(v/sc),op=sub?'−':'+',res=sub?x-y:x+y,vb=sub?'retire':'ajoute',cst=(p,q)=>sub?cS(p,q):cA(p,q),C=[];
+  const hard=sub?borS(x,y):carA(x,y);
+  C.push(M(hard?'Calcul direct':'Calcul direct, sans retenue',hard?'Le calcul est assez court pour être fait d\'un coup.':'Aucune retenue : chaque rang se calcule séparément, c\'est le plus rapide.',[[`${F(x)} ${op} ${F(y)} = ${F(res)}`,hard?`On ${vb} directement, en gardant ${hard>1?'les retenues':'la retenue'} en tête.`:`Chaque chiffre ${sub?'se retire de':"s'ajoute à"} celui du même rang.`,cst(x,y)+1.5*hard]]));
+  const ps=parts(y);
+  if(ps.length>1){const st=[];let m=x;for(const p of ps){const n=sub?m-p:m+p;st.push([`${F(m)} ${op} ${F(p)} = ${F(n)}`,`On ${vb} les ${rangS(p,sc)}.`,cst(m,p)]);m=n}
+    C.push(M(`${sub?'Retirer':'Ajouter'} rang par rang`,`On ${vb} d'abord le plus gros morceau de ${F(y)}, puis le reste : on ne garde qu'un seul nombre en tête.`,st))}
+  for(let B=10;B<=y*10;B*=10){const R=Math.ceil(y/B)*B,k=R-y;if(k<=0||k*10>B*3||nzc(R)>=nzc(y))continue;const m=sub?x-R:x+R;if(m<0)continue;
+    C.push(M('Arrondir puis corriger',`${F(y)} est tout près de ${F(R)}, un nombre rond facile à ${sub?'retirer':'ajouter'}. La correction est petite.`,[[`${F(x)} ${op} ${F(R)} = ${F(m)}`,`${F(y)} est presque ${F(R)} : on ${vb} ${F(R)}.`,cst(x,R)],[`${F(m)} ${sub?'+':'−'} ${F(k)} = ${F(res)}`,sub?`On a retiré ${F(k)} de trop : on les rajoute.`:`On a ajouté ${F(k)} de trop : on les retire.`,sub?cA(m,k):(k<10*sc&&m%B===0?cC(m,k):cS(m,k))]]));
+    if(sub)C.push(M('Décaler les deux nombres',`Ajouter le même nombre aux deux ne change pas l'écart. Ensuite, retirer ${F(R)} est très facile.`,[[`${F(x)} + ${F(k)} = ${F(x+k)}`,`On ajoute ${F(k)} aux deux nombres : ${F(y)} devient ${F(R)}, et l'écart ne change pas.`,cA(x,k)],[`${F(x+k)} − ${F(R)} = ${F(res)}`,'Retirer un nombre rond est facile.',cS(x+k,R)]]));}
+  if(!sub){for(let B=10;B<=x*10;B*=10){const c=(B-x%B)%B;if(!c||c>=y||!(c<10*sc||isR(c)))continue;const R=x+c;
+    C.push(M('Compléter jusqu\'au nombre rond',`En passant par ${F(R)}, on évite la retenue : il ne reste qu'à ajouter à un nombre rond.`,[[`${F(x)} + ${F(c)} = ${F(R)}`,`On prend ${F(c)} dans ${F(y)} pour arriver au nombre rond ${F(R)}.`,cC(R,x)],[`${F(R)} + ${F(y-c)} = ${F(res)}`,`Il reste ${F(y-c)} à ajouter.`,cA(R,y-c)]]))}}
+  else{for(let B=10;B<=x;B*=10){const R1=Math.ceil(y/B)*B;if(R1===y||R1>x)continue;const c1=R1-y,c2=x-R1;
+    if(!c2){C.push(M('Compléter jusqu\'au nombre rond',`${F(x)} est un nombre rond : il suffit de chercher ce qui manque à ${F(y)} pour l'atteindre.`,[[`${F(y)} + ${F(c1)} = ${F(x)}`,`De ${F(y)} à ${F(x)}, il manque ${F(c1)}.`,cC(x,y)],[`donc ${F(x)} − ${F(y)} = ${F(res)}`,'Ce qui manque, c\'est la différence.',0]]));continue}
+    C.push(M('Avancer du petit nombre jusqu\'au grand',`Au lieu de retirer avec des retenues, on compte ce qu'il faut ajouter à ${F(y)} pour arriver à ${F(x)}, en passant par ${F(R1)}.`,[[`${F(y)} + ${F(c1)} = ${F(R1)}`,`De ${F(y)} au nombre rond ${F(R1)}, il y a ${F(c1)}.`,cC(R1,y)],[`${F(R1)} + ${F(c2)} = ${F(x)}`,`De ${F(R1)} à ${F(x)}, il y a ${F(c2)}.`,cS(x,R1)],[`${F(c1)} + ${F(c2)} = ${F(res)}`,'On additionne les deux sauts.',cA(c1,c2)+.5]]))}}
+  return best(C);
 }
-function exAdd(a,b,sub){
-  const op=sub?'−':'+',A=sub?R(a-b):R(a+b),vb=sub?'retire':'ajoute';
-  if(!Number.isInteger(b)){const bi=Math.trunc(b),bf=R(b-bi);
-    if(!bi)return{tech:'Calculer les chiffres après la virgule',steps:[[`${f(a)} ${op} ${f(b)} = ${f(A)}`,'On aligne mentalement les dixièmes et les centièmes.']],why:'Il n\'y a que des chiffres après la virgule à traiter.'};
-    const mm=sub?R(a-bi):R(a+bi);
-    return{tech:`Partie entière d'abord, puis partie décimale`,steps:[[`${f(b)} = ${f(bi)} + ${f(bf)}`,'On sépare la partie entière et ce qui est après la virgule.'],[`${f(a)} ${op} ${f(bi)} = ${f(mm)}`,`On ${vb} d'abord le nombre entier.`],[`${f(mm)} ${op} ${f(bf)} = ${f(A)}`,`Puis on ${vb} la partie décimale, dixièmes avec dixièmes, centièmes avec centièmes.`]],why:'Mélanger entiers et décimales en même temps provoque des erreurs. Les traiter l\'un après l\'autre est plus sûr.'}}
-  const u=b%10;
-  if(b>=10&&(u===9||u===8)){const Rn=b+10-u,k=10-u,mm=sub?a-Rn:a+Rn;
-    return{tech:'Arrondir à un nombre rond, puis compenser',steps:[[`${f(b)} = ${f(Rn)} − ${k}`,`${f(b)} est tout près de ${f(Rn)}.`],[`${f(a)} ${op} ${f(Rn)} = ${f(mm)}`,`On ${vb} le nombre rond : c'est facile.`],[`${f(mm)} ${sub?'+':'−'} ${k} = ${f(A)}`,sub?`On a retiré ${k} de trop : on les rajoute.`:`On a ajouté ${k} de trop : on les retire.`]],why:`Avec un nombre qui finit par ${u}, passer par le nombre rond évite une retenue difficile.`}}
-  const ps=parts(b);
-  if(ps.length===1)return{tech:`${sub?'Retirer':'Ajouter'} un nombre rond`,steps:[[`${f(a)} ${op} ${f(b)} = ${f(A)}`,`Seul le chiffre des ${rang(b)} change.`]],why:'Un nombre rond ne touche qu\'un rang.'};
-  const st=[[`${f(b)} = ${ps.map(f).join(' + ')}`,`On découpe ${f(b)} selon la valeur de ses chiffres.`]];let mm=a;
-  for(const p of ps){const n=sub?mm-p:mm+p;st.push([`${f(mm)} ${op} ${f(p)} = ${f(n)}`,`On ${vb} les ${rang(p)}.`]);mm=n}
-  return{tech:`${sub?'Retirer':'Ajouter'} morceau par morceau`,steps:st,why:`En commençant par les plus grands morceaux, on garde en tête un seul nombre qui change à chaque étape.`};
+const dps=v=>{const s=String(v);return s.includes('.')?s.split('.')[1].length:0};
+function exAdd(a,b,sub){const sc=10**Math.max(dps(a),dps(b));return out(bestAdd(Math.round(a*sc),Math.round(b*sc),sc,sub))}
+
+/* Multiplication */
+function bestMul(x,y,dep=0){
+  const zx=tz(x),zy=tz(y),P=x*y;
+  if(zx+zy>0&&dep<3){const x0=stripZ(x),y0=stripZ(y),z=zx+zy,inn=bestMul(x0,y0,dep+1);
+    return M(inn.tech,inn.why+' Les zéros de la fin sont mis de côté pour alléger le calcul.',[[`On met de côté ${lesZ(z)}${NB}: ${f(x0)} × ${f(y0)}`,z===1?'Il sera remis à la fin.':'Ils seront remis à la fin.',.3],...inn.steps,[`${f(x0*y0)} × ${f(10**z)} = ${f(P)}`,`On remet ${lesZ(z)}.`,.3]])}
+  const big=Math.max(x,y),s=Math.min(x,y);
+  if(s===1||(s<10&&big<=10))return M('Table de multiplication','C\'est un résultat de la table.',[[`${f(big)} × ${f(s)} = ${f(P)}`,`Table de ${f(big)}.`,1]]);
+  const C=[];
+  for(const [k,o] of [[x,y],[y,x]]){
+    if(k===5)C.push(M('Multiplier par 10, puis prendre la moitié','× 5, c\'est la moitié de × 10 : un zéro à ajouter et une moitié à prendre.',[[`${f(o)} × 10 = ${f(o*10)}`,'On ajoute un zéro.',.3],[`${f(o*10)} ÷ 2 = ${f(P)}`,'5 est la moitié de 10, donc on prend la moitié.',cH(o*10)]]));
+    if(k===50)C.push(M('Multiplier par 100, puis prendre la moitié','× 50, c\'est la moitié de × 100.',[[`${f(o)} × 100 = ${f(o*100)}`,'On ajoute deux zéros.',.3],[`${f(o*100)} ÷ 2 = ${f(P)}`,'50 est la moitié de 100.',cH(o*100)]]));
+    if(k===25)C.push(M('Multiplier par 100, puis diviser par 4','25 est le quart de 100 : on évite de multiplier par 25.',[[`${f(o)} × 100 = ${f(o*100)}`,'On ajoute deux zéros.',.3],[`${f(o*100)} ÷ 2 = ${f(o*50)}`,'On prend la moitié…',cH(o*100)],[`${f(o*50)} ÷ 2 = ${f(P)}`,'… puis encore la moitié.',cH(o*50)]]));
+    if(k===15)C.push(M('Multiplier par 10, puis ajouter la moitié','× 5 se déduit de × 10 par une simple moitié.',[[`${f(o)} × 10 = ${f(o*10)}`,'15 = 10 + 5. On commence par × 10 : un zéro à ajouter.',.3],[`${f(o*10)} ÷ 2 = ${f(o*5)}`,'× 5, c\'est la moitié de × 10.',cH(o*10)],[`${f(o*10)} + ${f(o*5)} = ${f(P)}`,'On additionne les deux.',cA(o*10,o*5)]]));
+    if(k===11)C.push(M('Multiplier par 10, puis ajouter le nombre','11 = 10 + 1 : il ne reste qu\'une addition.',[[`${f(o)} × 10 = ${f(o*10)}`,'On ajoute un zéro.',.3],[`${f(o*10)} + ${f(o)} = ${f(P)}`,'On ajoute une fois le nombre.',cA(o*10,o)]]));
+    if(k%10===5&&k>5&&o%2===0&&dep<2){const inn=bestMul(k*2,o/2,dep+1);
+      C.push(M('Doubler l\'un, prendre la moitié de l\'autre',`Doubler ${f(k)} donne un nombre qui finit par 0, et le produit ne change pas. ${inn.why}`,[[`${f(k)} × ${f(o)} = ${f(k*2)} × ${f(o/2)}`,`On double ${f(k)} et on prend la moitié de ${f(o)} : le résultat reste le même.`,cH(o)+1],...inn.steps]))}
+    for(const B of [10,100,1000]){const R=Math.round(k/B)*B,d=k-R,ad=Math.abs(d);if(!R||!d||!isR(R))continue;if(!(ad<=(B===10?2:B===100?3:5)||(o<10&&ad*5<=B)))continue;
+      const s1=[`${f(o)} × ${f(R)} = ${f(o*R)}`,`${f(k)} est presque ${f(R)} : on multiplie par ${f(R)}.`,cM(o,R)];
+      if(ad===1){C.push(M('Arrondir puis corriger',`${f(k)} n'est qu'à 1 du nombre rond ${f(R)} : une multiplication facile et une petite correction.`,[s1,[`${f(o*R)} ${d>0?'+':'−'} ${f(o)} = ${f(P)}`,d>0?`Il manque une fois ${f(o)} : on l'ajoute.`:`On a compté une fois ${f(o)} de trop : on la retire.`,d>0?cA(o*R,o):cS(o*R,o)]]));continue}
+      C.push(M('Arrondir puis corriger',`${f(k)} est tout près du nombre rond ${f(R)} : on multiplie par ${f(R)}, puis on corrige un petit écart.`,[s1,[`${f(o)} × ${f(ad)} = ${f(o*ad)}`,d>0?`Il manque encore ${f(ad)} fois ${f(o)}.`:`On a compté ${f(ad)} fois ${f(o)} de trop.`,cM(o,ad)],[`${f(o*R)} ${d>0?'+':'−'} ${f(o*ad)} = ${f(P)}`,d>0?'On ajoute ce qui manquait.':'On retire ce qu\'on a compté en trop.',d>0?cA(o*R,o*ad):(isR(o*R)?cC(o*R,o*ad):cS(o*R,o*ad))]]))}
+    const mm=String(k).length-2,pw=10**mm;if(o<10&&k>=100&&k<10000&&k%pw){const H2=Math.floor(k/pw),H=H2*pw,L=k-H;
+      C.push(M('Découper en deux gros morceaux',`On coupe ${f(k)} en ${f(H)} + ${f(L)} : deux petites multiplications suffisent.`,[[`${f(o)} × ${f(H)} = ${f(o*H)}`,`${f(o)} × ${f(H2)} = ${f(o*H2)}, puis on ajoute ${lesZ(mm)}.`,cM(H2,o)+.3],[`${f(o)} × ${f(L)} = ${f(o*L)}`,L<10?`Table de ${f(o)}.`:L%10?`${f(o)} × ${f(L-L%10)} = ${f(o*(L-L%10))}, plus ${f(o)} × ${L%10} = ${f(o*(L%10))}.`:`${f(o)} × ${L/10} = ${f(o*L/10)}, puis on ajoute le zéro.`,cM(L,o)],[`${f(o*H)} + ${f(o*L)} = ${f(P)}`,'On additionne.',cA(o*H,o*L)]]))}
+    const ps=parts(k);
+    if(ps.length>1){const st=[...ps.map(p=>[`${f(o)} × ${f(p)} = ${f(o*p)}`,isR(p)&&p>=10?`${f(o)} × ${String(p)[0]} = ${f(o*+String(p)[0])}, puis on ajoute ${lesZ(String(p).length-1)}.`:o<10?`Table de ${f(o)}.`:`On multiplie ${f(o)} par ${f(p)}, en commençant par la gauche.`,cM(o,p)])];
+      let m=o*ps[0];for(const p of ps.slice(1)){st.push([`${f(m)} + ${f(o*p)} = ${f(m+o*p)}`,'On additionne.',cA(m,o*p)]);m+=o*p}
+      C.push(M(`Découper ${f(k)} et multiplier chaque morceau`,`On découpe ${f(k)} en ${ps.map(f).join(' + ')} : chaque morceau donne une multiplication simple.`,st))}
+  }
+  if(!C.length)C.push(M('Multiplication','',[[`${f(x)} × ${f(y)} = ${f(P)}`,'',9]]));
+  return best(C);
 }
-function exDiv(a,d,q){
-  if(d===5)return{tech:'Multiplier par 2, puis diviser par 10',steps:[[`${f(a)} × 2 = ${f(a*2)}`,'Diviser par 5, c\'est diviser par 10 puis doubler. On double d\'abord.'],[`${f(a*2)} ÷ 10 = ${f(q)}`,'On enlève le zéro.']],why:'Doubler et enlever un zéro est plus simple que chercher dans la table de 5.'};
-  if(d===25)return{tech:'Multiplier par 4, puis diviser par 100',steps:[[`${f(a)} × 4 = ${f(a*4)}`,'Il y a 4 fois 25 dans 100. On multiplie donc par 4…'],[`${f(a*4)} ÷ 100 = ${f(q)}`,'… puis on enlève deux zéros.']],why:'25 est le quart de 100 : on évite une vraie division.'};
+const exMul=(a,b)=>out(bestMul(a,b));
+
+/* Division */
+function bestDiv(a,d,dep=0){
+  const q=a/d,C=[];
+  if(d===1||(q<=10&&d<=10))return M('Retrouver la table',`On cherche le nombre qui, multiplié par ${f(d)}, donne ${f(a)}.`,[[`${f(d)} × ${f(q)} = ${f(a)}`,`Table de ${f(d)}.`,1],[`donc ${f(a)} ÷ ${f(d)} = ${f(q)}`,'Diviser, c\'est l\'inverse de multiplier.',0]]);
+  if(d===5)C.push(M('Multiplier par 2, puis diviser par 10','Doubler puis enlever un zéro évite la table de 5.',[[`${f(a)} × 2 = ${f(a*2)}`,'Diviser par 5, c\'est doubler puis diviser par 10.',1+carM(a,2)],[`${f(a*2)} ÷ 10 = ${f(q)}`,'On enlève le zéro.',.3]]));
+  if(d===25)C.push(M('Multiplier par 4, puis diviser par 100','Il y a 4 fois 25 dans 100.',[[`${f(a)} × 4 = ${f(a*4)}`,'On multiplie par 4…',cM(a,4)],[`${f(a*4)} ÷ 100 = ${f(q)}`,'… puis on enlève deux zéros.',.3]]));
+  if(d===2)C.push(M('Prendre la moitié','Diviser par 2, c\'est prendre la moitié.',[[`${f(a)} ÷ 2 = ${f(q)}`,'On prend la moitié, rang par rang.',cH(a)]]));
+  if(d===4)C.push(M('Prendre deux fois la moitié','Diviser par 4, c\'est prendre la moitié de la moitié.',[[`${f(a)} ÷ 2 = ${f(a/2)}`,'La moitié…',cH(a)],[`${f(a/2)} ÷ 2 = ${f(q)}`,'… puis encore la moitié.',cH(a/2)]]));
+  if(dep<3&&d%10===0&&a%10===0){const inn=bestDiv(a/10,d/10,dep+1);C.push(M(inn.tech,`On enlève un zéro aux deux nombres : le résultat ne change pas. ${inn.why}`,[[`${f(a)} ÷ ${f(d)} = ${f(a/10)} ÷ ${f(d/10)}`,'On enlève un zéro à chaque nombre.',.3],...inn.steps]))}
+  else if(dep<3&&d>2&&d%2===0&&a%2===0){const inn=bestDiv(a/2,d/2,dep+1);C.push(M('Simplifier par 2, puis diviser',`Prendre la moitié des deux nombres ne change pas le résultat, et le calcul devient plus petit. ${inn.why}`,[[`${f(a)} ÷ ${f(d)} = ${f(a/2)} ÷ ${f(d/2)}`,'On prend la moitié des deux nombres.',cH(a)+.5],...inn.steps]))}
   const ps=parts(q);
-  if(ps.length===1)return{tech:'Retrouver la table',steps:[[`${f(d)} × ${f(q)} = ${f(a)}`,`On cherche le nombre qui, multiplié par ${f(d)}, donne ${f(a)}.`],[`donc ${f(a)} ÷ ${f(d)} = ${f(q)}`,'Diviser, c\'est l\'inverse de multiplier.']],why:'Ce résultat se lit directement dans la table de multiplication.'};
-  const st=[[`${f(a)} = ${ps.map(p=>f(d*p)).join(' + ')}`,`On découpe ${f(a)} en morceaux faciles à diviser par ${f(d)}.`]];
-  for(const p of ps)st.push([`${f(d*p)} ÷ ${f(d)} = ${f(p)}`,`Car ${f(d)} × ${f(p)} = ${f(d*p)}.`]);
-  st.push([`${ps.map(f).join(' + ')} = ${f(q)}`,'On additionne les morceaux du résultat.']);
-  return{tech:'Découper le nombre en multiples du diviseur',steps:st,why:`On commence par le plus gros multiple de ${f(d)} (${f(d)} × ${f(ps[0])} = ${f(d*ps[0])}), puis on traite le reste.`};
+  if(ps.length>1){const st=[];let rest=a;
+    ps.forEach((p,i)=>{if(i<ps.length-1){st.push([`${f(d)} × ${f(p)} = ${f(d*p)}`,`Un gros morceau facile${NB}: ${f(p)} fois ${f(d)}.`,cM(d,p)]);st.push([`${f(rest)} − ${f(d*p)} = ${f(rest-d*p)}`,'Ce qu\'il reste à partager.',cS(rest,d*p)]);rest-=d*p}
+      else st.push([`${f(rest)} ÷ ${f(d)} = ${f(p)}`,`Car ${f(d)} × ${f(p)} = ${f(rest)}.`,cM(d,p)])});
+    st.push([`${ps.map(f).join(' + ')} = ${f(q)}`,'On additionne les morceaux du résultat.',.6]);
+    C.push(M('Partager par gros morceaux',`On enlève d'abord ${f(ps[0])} fois ${f(d)}, un morceau facile, puis on partage ce qui reste.`,st))}
+  for(const B of [10,100]){const R=Math.ceil(q/B)*B,k=R-q;if(k<=0||k>3||!isR(R))continue;
+    C.push(M('Viser un peu plus, puis corriger',`${f(q)} est juste en dessous du nombre rond ${f(R)} : on calcule ${f(d)} × ${f(R)}, puis on regarde l'écart.`,[[`${f(d)} × ${f(R)} = ${f(d*R)}`,`C'est un peu plus que ${f(a)}.`,cM(d,R)],[`${f(d*R)} − ${f(a)} = ${f(d*k)}`,`L'écart fait ${k} fois ${f(d)}.`,cC(d*R,a)+.3],[`${f(R)} − ${k} = ${f(q)}`,`Donc on retire ${k} à ${f(R)}.`,1.2]]))}
+  if(!C.length)C.push(M('Retrouver le produit',`On cherche combien de fois ${f(d)} il y a dans ${f(a)}.`,[[`${f(d)} × ${f(q)} = ${f(a)}`,'On vérifie avec la multiplication.',cM(d,q)],[`donc ${f(a)} ÷ ${f(d)} = ${f(q)}`,'Diviser, c\'est l\'inverse de multiplier.',0]]));
+  return best(C);
 }
+const exDiv=(a,d,q)=>out(bestDiv(a,d));
+
+/* Décimaux multipliés */
 function exDec(A,p,B,q){
-  const a=R(A/10**p),b=R(B/10**q),ans=R(A*B/10**(p+q)),inner=exMul(A,B),n=p+q;
+  const a=R(A/10**p),b=R(B/10**q),ans=R(A*B/10**(p+q)),inner=out(bestMul(A,B)),n=p+q;
   const ra=Math.round(a)||1,rb=Math.round(b)||1,cz=k=>`${k} chiffre${k>1?'s':''}`;
-  return{tech:'Calculer sans virgule, puis replacer la virgule',steps:[[`Sans virgules${NB}: ${f(A)} × ${f(B)}`,'On oublie les virgules pour calculer avec des nombres entiers.'],...inner.steps,[`${cz(n)} après la virgule${NB}: ${f(ans)}`,`${f(a)} a ${cz(p)} après la virgule${q?`, ${f(b)} en a ${q}`:` et ${f(b)} n'en a pas`} : on en place ${n} dans le résultat.`],[`${f(a)} ≈ ${f(ra)} et ${f(b)} ≈ ${f(rb)}, donc environ ${f(ra*rb)}`,'L\'ordre de grandeur confirme qu\'on a placé la virgule au bon endroit.']],why:`Le calcul sans virgule utilise la technique « ${inner.tech.toLowerCase()} ». La virgule se replace ensuite en comptant les chiffres décimaux.`};
+  return{tech:'Calculer sans virgule, puis replacer la virgule',steps:[[`Sans virgules${NB}: ${f(A)} × ${f(B)}`,'On oublie les virgules pour calculer avec des nombres entiers.'],...inner.steps,[`${cz(n)} après la virgule${NB}: ${f(ans)}`,`${f(a)} a ${cz(p)} après la virgule${q?`, ${f(b)} en a ${q}`:` et ${f(b)} n'en a pas`} : on en place ${n} dans le résultat.`],[`${f(a)} ≈ ${f(ra)} et ${f(b)} ≈ ${f(rb)}, donc environ ${f(ra*rb)}`,'L\'ordre de grandeur confirme qu\'on a placé la virgule au bon endroit.']],why:`Sans virgule, la méthode la plus légère est « ${inner.tech.toLowerCase()} ». ${inner.why}`};
 }
 
 /* ---------- Générateurs par niveau ---------- */
